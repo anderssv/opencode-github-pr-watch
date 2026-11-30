@@ -359,7 +359,7 @@ export default Plugin.define({
       const openSession = (row: Row) => () => port.openSession(props.session.server.id, row.sessionID!);
       let statusMenu: HTMLDetailsElement | undefined;
       const [moreFilters, setMoreFilters] = createSignal(false);
-      const hiddenFilters = () => (choices().organisation ? 1 : 0) + (choices().statuses.length < ALL_STATUSES.length ? 1 : 0);
+      const hiddenFilters = () => (choices().organisation ? 1 : 0) + (view().repo ? 1 : 0) + (choices().statuses.length < ALL_STATUSES.length ? 1 : 0);
       let buttonsMenu: HTMLDetailsElement | undefined;
       let buttonsArea: HTMLSpanElement | undefined;
       onMount(() => {
@@ -577,7 +577,11 @@ export default Plugin.define({
               >
                 <option value="">Org: All</option>
                 <For each={view().organisations}>{(org) => <option value={org}>Org: {org}</option>}</For>
+              </select>              <select aria-label="Repo" value={view().repo} onChange={(event) => choose("repo", event.currentTarget.value)} style={SELECT_STYLE}>
+                <option value="">Repo: All</option>
+                <For each={view().repos}>{(repo) => <option value={repo}>Repo: {repo}</option>}</For>
               </select>
+
               <details ref={statusMenu} style={{ ...SELECT_STYLE, position: "relative", padding: "0" }}>
                 <summary style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
                   {statusSummary(choices().statuses)} ▾

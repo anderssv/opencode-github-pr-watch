@@ -41,6 +41,8 @@ export function statusOf(row: { readonly tone?: string; readonly waitingFor?: st
 
 export interface PrsChoices {
   readonly organisation: string;
+  /** One repo only, "owner/name"; "" for all. */
+  readonly repo: string;
   readonly grouping: Grouping;
   readonly sort: MyPrSort;
   readonly drafts: boolean;
@@ -89,6 +91,10 @@ export interface PrsView<R extends WatchRowLike> {
   readonly merged?: readonly PrGroup[];
   readonly mergedEmpty?: string;
   readonly organisations: readonly string[];
+  /** The repos in the list (within the chosen organisation), for the repo filter. */
+  readonly repos: readonly string[];
+  /** The repo filtered on: the chosen one while it is in the list, else "" (All). */
+  readonly repo: string;
   /** The sort in effect: by name means nothing for topics, which then go newest first. */
   readonly effectiveSort: MyPrSort;
   readonly sortByNameDisabled: boolean;
@@ -113,9 +119,17 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
   const listed = [...searched, ...watchedExtra.map(prOfWatch)];
   const shownOpen = new Set(listed.map(idOf));
   // With "current session only", just the PRs this session watches.
-  const open = choices.sessionOnly ? watchedIn(listed, rows, sessionID) : listed;
+  const unfilteredOpen = choices.sessionOnly ? watchedIn(listed, rows, sessionID) : listed;
   const recent = data.merged?.filter((pr) => !shownOpen.has(idOf(pr)));
-  const merged = recent && (choices.sessionOnly ? watchedIn(recent, rows, sessionID) : recent);
+  const unfilteredMerged = recent && (choices.sessionOnly ? watchedIn(recent, rows, sessionID) : recent);
+  const repos = [...new Set([...unfilteredOpen, ...(unfilteredMerged ?? [])].map((pr) => pr.repo))]
+    .filter((repo) => !choices.organisation || repo.startsWith(`${choices.organisation}/`))
+    .sort();
+  // A repo no longer in the list (its PRs merged, or another organisation chosen) counts as All, not as an empty list.
+  const repo = repos.includes(choices.repo) ? choices.repo : "";
+  const inRepo = (prs: MyPr[]) => (repo ? prs.filter((pr) => pr.repo === repo) : prs);
+  const open = inRepo(unfilteredOpen);
+  const merged = unfilteredMerged && inRepo(unfilteredMerged);
   const byTopicNow = choices.grouping === "topic" && topics !== undefined;
   const effectiveSort: MyPrSort = choices.grouping === "topic" && choices.sort === "name" ? "newest" : choices.sort;
   const organisation = choices.organisation || undefined;
@@ -156,7 +170,9 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
       : {}),
     ...(mergedGroups ? { merged: mergedGroups } : {}),
     ...(mergedGroups && mergedGroups.length === 0 ? { mergedEmpty: choices.search.trim() !== "" ? "None match." : "None." } : {}),
-    organisations: organisationsOf([...open, ...(merged ?? [])]),
+    organisations: organisationsOf([...unfilteredOpen, ...(unfilteredMerged ?? [])]),
+    repos,
+    repo,
     effectiveSort,
     sortByNameDisabled: choices.grouping === "topic",
     repoOnLine: byTopicNow || choices.grouping === "none",
@@ -166,6 +182,7 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
 
 export const CHOICE_KEYS = {
   organisation: "pr-watch.my-prs.organisation",
+  repo: "pr-watch.my-prs.repo",
   grouping: "pr-watch.my-prs.grouping",
   sort: "pr-watch.my-prs.sort",
   drafts: "pr-watch.my-prs.drafts",
@@ -183,6 +200,7 @@ export function readChoices(stored: (key: string) => string | null): PrsChoices 
   const sort = stored(CHOICE_KEYS.sort);
   return {
     organisation: stored(CHOICE_KEYS.organisation) ?? "",
+    repo: stored(CHOICE_KEYS.repo) ?? "",
     grouping: GROUPINGS.find((g) => g === grouping) ?? "repo",
     sort: SORTS.find((s) => s === sort) ?? "name",
     drafts: stored(CHOICE_KEYS.drafts) !== "false",

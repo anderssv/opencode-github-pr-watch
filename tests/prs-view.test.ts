@@ -8,7 +8,7 @@ const pr = (repo: string, number: number, extra: Partial<MyPr> = {}): MyPr => ({
 const row = (id: string, sessionID: string, extra: Record<string, unknown> = {}) => ({ id, label: `${id} title of ${id}`, url: `u/${id}`, sessionID, ...extra });
 
 const choices = (overrides: Partial<PrsChoices> = {}): PrsChoices => ({
-  organisation: "", grouping: "repo", sort: "name", drafts: true, others: true, sessionOnly: false, search: "", statuses: ALL_STATUSES, ...overrides,
+  organisation: "", repo: "", grouping: "repo", sort: "name", drafts: true, others: true, sessionOnly: false, search: "", statuses: ALL_STATUSES, ...overrides,
 });
 const data = {
   open: [pr("o/b", 1), pr("o/a", 2, { draft: true }), pr("x/c", 3)],
@@ -227,5 +227,25 @@ describe("prsView: how many PRs the filters show", () => {
     const searched = prsView(data, choices({ search: "nothing" }), "s1").openCount;
     expect(searched?.shown).toBe(0);
     expect(searched!.total).toBeGreaterThan(0);
+  });
+});
+
+describe("prsView: the repo filter", () => {
+  test("only that repo's PRs, open and merged; the dropdown lists the repos in the list", () => {
+    const view = prsView(data, choices({ repo: "o/a" }), "s1");
+    expect(view.open.flatMap((g) => g.prs.map((p) => p.repo)).every((r) => r === "o/a")).toBe(true);
+    expect(numbers(view.merged!)).toEqual([9]);
+    expect(prsView(data, choices(), "s1").repos).toEqual(["bot/dep", "o/a", "o/b", "x/c"]);
+  });
+
+  test("All is the default; a repo no longer in the list counts as All", () => {
+    expect(prsView(data, choices(), "s1").repo).toBe("");
+    const gone = prsView(data, choices({ repo: "o/gone" }), "s1");
+    expect(gone.repo).toBe("");
+    expect(numbers(gone.open)).toEqual(numbers(prsView(data, choices(), "s1").open));
+  });
+
+  test("within the chosen organisation", () => {
+    expect(prsView(data, choices({ organisation: "o" }), "s1").repos).toEqual(["o/a", "o/b"]);
   });
 });
