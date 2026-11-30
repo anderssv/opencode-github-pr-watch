@@ -110,7 +110,7 @@ export interface PrsView<R extends WatchRowLike> {
 
 export type Source = "mine" | "requested" | "involved" | "watched";
 export const SOURCES: readonly Source[] = ["mine", "requested", "involved", "watched"];
-export const SOURCE_LABELS: Record<Source, string> = { mine: "Mine", requested: "Review requested", involved: "Other involvement", watched: "Watched by others" };
+export const SOURCE_LABELS: Record<Source, string> = { mine: "Mine", requested: "Review requested", involved: "Other: Involved", watched: "Other: Watched" };
 
 /** Stored as a comma list; before sources there was only "show PRs that aren't mine", which maps onto them. */
 function readSources(stored: string | null, others: string | null): readonly Source[] {
