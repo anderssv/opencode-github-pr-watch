@@ -66,6 +66,9 @@ const SOURCE_HINTS: Record<Source, string> = {
   involved: "PRs you've commented on, reviewed, been mentioned or assigned in",
   watched: "PRs a session watches that are none of the above (bots, colleagues)",
 };
+/** The Show button's hover: what the list is made of, each source ticked or not, and what it means. */
+const sourceTooltip = (sources: readonly Source[]) =>
+  ["The list is made of the ticked sources:", ...SOURCES.map((s) => `${sources.includes(s) ? "☑" : "☐"} ${SOURCE_LABELS[s]}: ${SOURCE_HINTS[s]}`)].join("\n");
 const sourceSummary = (sources: readonly Source[]) =>
   sources.length === SOURCES.length ? "Show: All" : sources.length === 0 ? "Show: None" : sources.length === 1 ? `Show: ${SOURCE_LABELS[sources[0]!]}` : `Show: ${SOURCE_LABELS[sources[0]!]} + ${sources.length - 1}`;
 const SORTS: readonly { value: MyPrSort; label: string }[] = [
@@ -546,7 +549,7 @@ export default Plugin.define({
           <div style={{ display: "flex", "align-items": "center", gap: "8px", "flex-wrap": "wrap", "margin-top": "-8px" }}>
             {/* Which PRs the list is made of: the ticked sources together. */}
             <details ref={sourceMenu} style={{ ...SELECT_STYLE, position: "relative", padding: "0" }}>
-              <summary style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
+              <summary title={sourceTooltip(choices().sources)} style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
                 {sourceSummary(choices().sources)} ▾
               </summary>
               <div
