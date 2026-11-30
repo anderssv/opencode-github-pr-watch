@@ -1,6 +1,6 @@
 # Desktop: pill and PRs tab
 
-The pill and the PRs tab read one store of data, so they show the same thing: the pill is everything the session watches, and the PRs tab with "Current session only" lists the same watches. The store changes in two ways only: each watch's check sends its new row, which replaces just that row, and full refreshes (opening, the reload button, every 30 seconds for watches and every 3 minutes for the PR search) replace everything.
+The pill and the PRs tab read one store of data, so they show the same thing: the pill is everything the session watches, and the PRs tab with "Watched: By this session" lists the same watches. The store changes in two ways only: each watch's check sends its new row, which replaces just that row, and full refreshes (opening, the reload button, every 30 seconds for watches and every 3 minutes for the PR search) replace everything.
 
 These need the OpenCode desktop app. Watching itself works in any OpenCode client.
 
