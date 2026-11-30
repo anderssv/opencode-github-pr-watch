@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { groupKey, pruneCollapsed, readCollapsed, toggleCollapsed, topicGroupNames } from "../core/collapsed-groups";
+import { groupKey, pruneCollapsed, readCollapsed, setAllCollapsed, toggleCollapsed, topicGroupNames } from "../core/collapsed-groups";
 
 describe("collapsed groups in the PRs panel", () => {
   test("a group is known by list, kind and name", () => {
@@ -40,5 +40,14 @@ describe("topicGroupNames: the topic groups that can exist", () => {
     expect(topicGroupNames([{ name: "Deps" }])).toEqual(["Deps", "Other"]);
     const other = groupKey("topic", "Other", false);
     expect(pruneCollapsed([other], [{ list: "open", kind: "topic", names: topicGroupNames([{ name: "Deps" }]) }])).toEqual([other]);
+  });
+});
+
+describe("collapse all and expand all", () => {
+  const keys = [groupKey("repo", "o/a", false), groupKey("repo", "o/b", false)];
+  test("collapsing all adds the shown groups; expanding all removes them; others are kept", () => {
+    const other = groupKey("topic", "Deps", false);
+    expect(setAllCollapsed([other], keys, true)).toEqual([other, ...keys]);
+    expect(setAllCollapsed([other, ...keys], keys, false)).toEqual([other]);
   });
 });

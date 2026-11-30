@@ -11,7 +11,7 @@ import { copyItems, lineDetail, pillView, prOfRow } from "../core/panel-text";
 import { ALL_STATUSES, choiceWrites, prsView, readSessionChoices, STATUS_LABELS, statusSummary, toggleStatus, type Grouping, type PrsChoices, SOURCE_LABELS, SOURCES, type Source } from "../core/prs-view";
 import { PrWatch } from "../rpc";
 import { STAGE_MARKS as STAGE_MARK, type Stage, type StageState } from "../core/progress";
-import { COLLAPSED_GROUPS_KEY, groupKey, pruneCollapsed, readCollapsed, toggleCollapsed, topicGroupNames, type ExistingGroups } from "../core/collapsed-groups";
+import { COLLAPSED_GROUPS_KEY, groupKey, pruneCollapsed, readCollapsed, setAllCollapsed, toggleCollapsed, topicGroupNames, type ExistingGroups } from "../core/collapsed-groups";
 import { HIDDEN_BUTTONS_KEY, ROW_BUTTONS, readHiddenButtons, toggleButton, type RowButton } from "../core/row-buttons";
 
 interface Row {
@@ -365,6 +365,12 @@ export default Plugin.define({
         loadTopics(props.session.id);
       };
       const choices = () => choicesFor(props.session.id);
+      const setAll = (collapse: boolean) => {
+        const keys = view().open.map((g) => groupKey(g.kind, g.name, false));
+        const next = setAllCollapsed(collapsed(), keys, collapse);
+        setCollapsed(next);
+        localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify(next));
+      };
       const choose = <K extends keyof PrsChoices>(key: K, value: PrsChoices[K]) => chooseFor(props.session.id, key, value);
       const view = () => prsView(store(), choices(), props.session.id, topics());
       const openSession = (row: Row) => () => port.openSession(props.session.server.id, row.sessionID!);
@@ -720,6 +726,16 @@ export default Plugin.define({
                     <div style={{ opacity: "0.7", "font-size": "12px" }}>
                       {count().shown === count().total ? `Showing all ${count().total} PRs` : `Showing ${count().shown} of ${count().total} PRs`}
                       {count().groupKind ? ` in ${count().groups} ${count().groupKind}${count().groups === 1 ? "" : "s"}` : ""}
+                      <Show when={count().groupKind && count().groups > 1}>
+                        {" · "}
+                        <span role="button" tabindex="0" style={{ cursor: "pointer", "text-decoration": "underline" }} onClick={() => setAll(true)} onKeyDown={(e) => e.key === "Enter" && setAll(true)}>
+                          Collapse all
+                        </span>
+                        {" · "}
+                        <span role="button" tabindex="0" style={{ cursor: "pointer", "text-decoration": "underline" }} onClick={() => setAll(false)} onKeyDown={(e) => e.key === "Enter" && setAll(false)}>
+                          Expand all
+                        </span>
+                      </Show>
                     </div>
                   )}
                 </Show>

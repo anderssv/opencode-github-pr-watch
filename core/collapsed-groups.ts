@@ -37,3 +37,7 @@ export function pruneCollapsed(collapsed: readonly string[], existing: readonly 
 
 /** The model's topics, and "Other", which code adds for PRs that got none, so a collapsed "Other" isn't taken as gone. */
 export const topicGroupNames = (topics: readonly { readonly name: string }[]): string[] => [...new Set([...topics.map((t) => t.name), OTHER])];
+
+/** Collapses (or expands) every one of the given groups, leaving the others as they are. */
+export const setAllCollapsed = (collapsed: readonly string[], keys: readonly string[], collapse: boolean): string[] =>
+  collapse ? [...new Set([...collapsed, ...keys])] : collapsed.filter((key) => !keys.includes(key));
