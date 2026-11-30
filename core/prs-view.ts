@@ -85,7 +85,7 @@ export interface PrsView<R extends WatchRowLike> {
   readonly open: readonly PrGroup[];
   readonly openEmpty?: string;
   /** How many open PRs are shown, of all the tab could list. */
-  readonly openCount?: { readonly shown: number; readonly total: number };
+  readonly openCount?: { readonly shown: number; readonly total: number; readonly groups: number; readonly groupKind?: "repo" | "topic" };
   readonly merged?: readonly PrGroup[];
   readonly mergedEmpty?: string;
   readonly organisations: readonly string[];
@@ -144,7 +144,10 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
   const mergedList = mergedFound && allPrs(mergedFound, organisation, "newest", true);
   const mergedGroups = mergedList && (mergedList.length > 0 ? [{ name: "Recently merged", kind: "all" as const, prs: mergedList }] : []);
   return {
-    openCount: { shown: shownCount, total },
+    openCount: {
+      shown: shownCount, total, groups: openGroups.length,
+      ...(openGroups[0] && openGroups[0].kind !== "all" ? { groupKind: openGroups[0].kind as "repo" | "topic" } : {}),
+    },
     // A run whose PR is listed shows on the PR's line instead.
     runs: runWatches(rows).filter((row) => !(row.forPr && listedIds.has(row.forPr)) && (!choices.sessionOnly || row.sessionID === sessionID) && shownStatus(row)),
     open: openGroups,

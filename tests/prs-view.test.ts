@@ -222,6 +222,8 @@ describe("prsView: how many PRs the filters show", () => {
   test("shown of all open PRs, also when all are shown", () => {
     const all = prsView(data, choices(), "s1").openCount!;
     expect(all.shown).toBe(all.total);
+    expect([all.groups, all.groupKind]).toEqual([prsView(data, choices(), "s1").open.length, "repo"]);
+    expect(prsView(data, choices({ grouping: "none" }), "s1").openCount!.groupKind).toBeUndefined();
     const searched = prsView(data, choices({ search: "nothing" }), "s1").openCount;
     expect(searched?.shown).toBe(0);
     expect(searched!.total).toBeGreaterThan(0);

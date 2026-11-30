@@ -648,6 +648,7 @@ export default Plugin.define({
                   {(count) => (
                     <div style={{ opacity: "0.7", "font-size": "12px" }}>
                       {count().shown === count().total ? `Showing all ${count().total} PRs` : `Showing ${count().shown} of ${count().total} PRs`}
+                      {count().groupKind ? ` in ${count().groups} ${count().groupKind}${count().groups === 1 ? "" : "s"}` : ""}
                     </div>
                   )}
                 </Show>
