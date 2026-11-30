@@ -358,8 +358,9 @@ export default Plugin.define({
       const view = () => prsView(store(), choices(), props.session.id, topics());
       const openSession = (row: Row) => () => port.openSession(props.session.server.id, row.sessionID!);
       let statusMenu: HTMLDetailsElement | undefined;
+      let repoMenu: HTMLDetailsElement | undefined;
       const [moreFilters, setMoreFilters] = createSignal(false);
-      const hiddenFilters = () => (choices().organisation ? 1 : 0) + (view().repo ? 1 : 0) + (choices().statuses.length < ALL_STATUSES.length ? 1 : 0);
+      const hiddenFilters = () => (choices().organisation ? 1 : 0) + (view().repoFilter.length > 0 ? 1 : 0) + (choices().statuses.length < ALL_STATUSES.length ? 1 : 0);
       let buttonsMenu: HTMLDetailsElement | undefined;
       let buttonsArea: HTMLSpanElement | undefined;
       onMount(() => {
@@ -370,11 +371,12 @@ export default Plugin.define({
         const closeOutside = (event: PointerEvent) => {
           const target = event.target as Node;
           if (statusMenu?.open && !statusMenu.contains(target)) statusMenu.open = false;
+          if (repoMenu?.open && !repoMenu.contains(target)) repoMenu.open = false;
           // The button that opens the button menu sits outside it, and counts as inside.
           if (buttonsMenu?.open && !buttonsArea?.contains(target)) buttonsMenu.open = false;
         };
         const closeOnEscape = (event: KeyboardEvent) => {
-          if (event.key === "Escape") for (const menu of [statusMenu, buttonsMenu]) if (menu?.open) menu.open = false;
+          if (event.key === "Escape") for (const menu of [statusMenu, repoMenu, buttonsMenu]) if (menu?.open) menu.open = false;
         };
         document.addEventListener("pointerdown", closeOutside);
         document.addEventListener("keydown", closeOnEscape);
@@ -577,10 +579,36 @@ export default Plugin.define({
               >
                 <option value="">Org: All</option>
                 <For each={view().organisations}>{(org) => <option value={org}>Org: {org}</option>}</For>
-              </select>              <select aria-label="Repo" value={view().repo} onChange={(event) => choose("repo", event.currentTarget.value)} style={SELECT_STYLE}>
-                <option value="">Repo: All</option>
-                <For each={view().repos}>{(repo) => <option value={repo}>Repo: {repo}</option>}</For>
-              </select>
+              </select>              <details ref={repoMenu} style={{ ...SELECT_STYLE, position: "relative", padding: "0" }}>
+                <summary style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
+                  {view().repoFilter.length === 0 ? "Repo: All" : view().repoFilter.length === 1 ? `Repo: ${view().repoFilter[0]}` : `Repos: ${view().repoFilter.length}`} ▾
+                </summary>
+                <div
+                  style={{
+                    position: "absolute", "z-index": "10", top: "calc(100% + 4px)", left: "0", "min-width": "100%", "max-height": "320px", "overflow-y": "auto", "box-sizing": "border-box",
+                    display: "flex", "flex-direction": "column", gap: "6px", padding: "8px", "border-radius": "6px",
+                    background: "var(--background-base, #1e1e1e)", border: "1px solid rgba(127,127,127,0.4)", "box-shadow": "0 4px 12px rgba(0,0,0,0.3)",
+                  }}
+                >
+                  <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer", "white-space": "nowrap", "padding-bottom": "6px", "border-bottom": "1px solid rgba(127,127,127,0.25)" }}>
+                    <input type="checkbox" checked={view().repoFilter.length === 0} onChange={() => choose("repos", [])} />
+                    All
+                  </label>
+                  <For each={view().repos}>
+                    {(repo) => (
+                      <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer", "white-space": "nowrap" }}>
+                        <input
+                          type="checkbox"
+                          checked={view().repoFilter.includes(repo)}
+                          onChange={(event) =>
+                            choose("repos", event.currentTarget.checked ? [...view().repoFilter, repo] : view().repoFilter.filter((r) => r !== repo))}
+                        />
+                        {repo}
+                      </label>
+                    )}
+                  </For>
+                </div>
+              </details>
 
               <details ref={statusMenu} style={{ ...SELECT_STYLE, position: "relative", padding: "0" }}>
                 <summary style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
