@@ -60,6 +60,9 @@ const STAGE_LOOK: Record<StageState, Record<string, string>> = {
 };
 
 const TITLE = "Watched pull requests";
+/** "30 Nov 14:32", in the user's locale and time zone. */
+const upToDateAt = (time: number) =>
+  new Date(time).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const SOURCE_HINTS: Record<Source, string> = {
   mine: "PRs you opened",
   requested: "PRs where your review is requested, directly or through a team",
@@ -305,6 +308,8 @@ export default Plugin.define({
     // only when the new one has arrived.
     const [myPrsError, setMyPrsError] = createSignal<string>();
     const [myPrsLoading, setMyPrsLoading] = createSignal(0);
+    // When the list was last loaded from GitHub, for "Up to date" in the status bar.
+    const [loadedAt, setLoadedAt] = createSignal<number>();
     const [showMerged, setShowMerged] = createSignal(false);
     // The sources ticked in the session the tab shows, so only those extra searches are made.
     let shownSources: readonly string[] | undefined;
@@ -313,7 +318,10 @@ export default Plugin.define({
       setMyPrsLoading((n) => n + 1);
       void ops
         .refreshPrs(merged, shownSources)
-        .then(() => setMyPrsError(undefined))
+        .then(() => {
+          setMyPrsError(undefined);
+          setLoadedAt(Date.now());
+        })
         .catch((err: unknown) => setMyPrsError(errorText(err)))
         .finally(() => setMyPrsLoading((n) => n - 1));
     };
@@ -499,7 +507,7 @@ export default Plugin.define({
               fallback={
                 <>
                   <ctx.ui.Icon name={status() ? "circle-check" : "check"} size="small" />
-                  <span style={{ opacity: "0.85" }}>{status() ?? "Up to date"}</span>
+                  <span style={{ opacity: "0.85" }}>{status() ?? (loadedAt() ? `Up to date · ${upToDateAt(loadedAt()!)}` : "Up to date")}</span>
                 </>
               }
             >
