@@ -485,8 +485,24 @@ export default Plugin.define({
       return (
         <div style={{ display: "flex", "flex-direction": "column", gap: "16px", padding: "12px", height: "100%", "overflow-y": "auto", "box-sizing": "border-box", "justify-content": "flex-start", "align-content": "flex-start" }}>
           {/* The top line: everything in progress with one spinner, else the latest result. Fixed height, so the list doesn't jump. */}
-          <div role="status" style={{ display: "flex", "align-items": "center", gap: "8px", "font-size": "12px", "min-height": "18px", opacity: "0.85" }}>
-            <Show when={running().length > 0} fallback={<span>{status() ?? ""}</span>}>
+          <div
+            role="status"
+            style={{
+              display: "flex", "align-items": "center", gap: "8px", "font-size": "12px", "min-height": "28px", "box-sizing": "border-box",
+              padding: "4px 10px", "border-radius": "6px", background: "rgba(127,127,127,0.12)", border: "1px solid rgba(127,127,127,0.25)",
+              // An accent edge while something runs, so the bar reads as busy at a glance.
+              "border-left": running().length > 0 ? "3px solid var(--text-interactive-base, #4c8dff)" : "3px solid rgba(127,127,127,0.35)",
+            }}
+          >
+            <Show
+              when={running().length > 0}
+              fallback={
+                <>
+                  <ctx.ui.Icon name={status() ? "circle-check" : "check"} size="small" />
+                  <span style={{ opacity: "0.85" }}>{status() ?? "Up to date"}</span>
+                </>
+              }
+            >
               <span class="pr-watch-spinning" style={{ display: "inline-flex" }}>
                 <ctx.ui.Icon name="refresh" size="small" />
               </span>
