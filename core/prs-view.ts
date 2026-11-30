@@ -96,6 +96,10 @@ export interface PrsView<R extends WatchRowLike> {
   readonly merged?: readonly PrGroup[];
   readonly mergedEmpty?: string;
   readonly organisations: readonly string[];
+  /** How many PRs each source holds; absent for a source searched on GitHub that hasn't been searched yet. */
+  readonly sourceCounts: Partial<Record<Source, number>>;
+  /** The sources searched on GitHub when ticked that haven't been searched: the count's total leaves them out. */
+  readonly unsearched: readonly Source[];
   /** The repos in the list (within the chosen organisation), for the repo filter. */
   readonly repos: readonly string[];
   /** The repos filtered on: the ticked ones still in the list; empty is All. */
@@ -143,6 +147,7 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
     involved,
     watched: extra.filter((row) => !mine(row)).map(prOfWatch),
   };
+  const unsearched = SOURCES.filter((s) => (s === "requested" && !data.requested) || (s === "involved" && !data.involved));
   const listed = SOURCES.flatMap((source) => (choices.sources.includes(source) ? bySource[source] : []));
   const shownOpen = new Set(listed.map(idOf));
   // With "current session only", just the PRs this session watches.
@@ -201,6 +206,8 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
     organisations: organisationsOf([...unfilteredOpen, ...(unfilteredMerged ?? [])]),
     repos,
     repoFilter,
+    sourceCounts: Object.fromEntries(SOURCES.filter((s) => !unsearched.includes(s)).map((s) => [s, bySource[s].length])),
+    unsearched,
     effectiveSort,
     sortByNameDisabled: choices.grouping === "topic",
     repoOnLine: byTopicNow || choices.grouping === "none",

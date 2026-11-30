@@ -285,3 +285,15 @@ describe("prsView: which PRs the list is made of (sources)", () => {
     expect(readChoices((key) => (key === CHOICE_KEYS.sources ? "requested,bogus" : null)).sources).toEqual(["requested"]);
   });
 });
+
+describe("prsView: what each source holds", () => {
+  test("a count per source; none for a searched source that hasn't been searched yet", () => {
+    const view = prsView(data, choices(), "s1");
+    expect(view.sourceCounts.mine).toBeGreaterThan(0);
+    expect(view.sourceCounts.watched).toBe(1);
+    expect(view.sourceCounts.requested).toBeUndefined();
+    expect(view.unsearched).toEqual(["requested", "involved"]);
+    const searched = prsView({ ...data, requested: [pr("t/r", 40)], involved: [] }, choices(), "s1");
+    expect([searched.sourceCounts.requested, searched.sourceCounts.involved, searched.unsearched]).toEqual([1, 0, []]);
+  });
+});

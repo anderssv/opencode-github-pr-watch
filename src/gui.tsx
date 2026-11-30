@@ -568,7 +568,13 @@ export default Plugin.define({
                           load();
                         }}
                       />
-                      {SOURCE_LABELS[source]}
+                      <span style={{ flex: "1" }}>{SOURCE_LABELS[source]}</span>
+                      <span
+                        style={{ opacity: "0.6", "font-size": "12px", "min-width": "20px", "text-align": "right" }}
+                        title={view().sourceCounts[source] !== undefined ? undefined : "Searched on GitHub when ticked"}
+                      >
+                        {view().sourceCounts[source] ?? (choices().sources.includes(source) ? "⟳" : "–")}
+                      </span>
                     </label>
                   )}
                 </For>
@@ -726,6 +732,7 @@ export default Plugin.define({
                     <div style={{ opacity: "0.7", "font-size": "12px" }}>
                       {count().shown === count().total ? `Showing all ${count().total} PRs` : `Showing ${count().shown} of ${count().total} PRs`}
                       {count().groupKind ? ` in ${count().groups} ${count().groupKind}${count().groups === 1 ? "" : "s"}` : ""}
+                      {view().unsearched.length > 0 ? ` (${view().unsearched.map((u) => SOURCE_LABELS[u]).join(" and ")} not searched)` : ""}
                       <Show when={count().groupKind && count().groups > 1}>
                         {" · "}
                         <span role="button" tabindex="0" style={{ cursor: "pointer", "text-decoration": "underline" }} onClick={() => setAll(true)} onKeyDown={(e) => e.key === "Enter" && setAll(true)}>
