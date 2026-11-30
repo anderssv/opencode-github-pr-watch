@@ -8,7 +8,7 @@ const pr = (repo: string, number: number, extra: Partial<MyPr> = {}): MyPr => ({
 const row = (id: string, sessionID: string, extra: Record<string, unknown> = {}) => ({ id, label: `${id} title of ${id}`, url: `u/${id}`, sessionID, ...extra });
 
 const choices = (overrides: Partial<PrsChoices> = {}): PrsChoices => ({
-  organisation: "", repos: [], grouping: "repo", sort: "name", drafts: true, others: true, sessionOnly: false, search: "", statuses: ALL_STATUSES, ...overrides,
+  organisation: "", repos: [], grouping: "repo", sort: "name", drafts: true, sources: ["mine", "watched"], sessionOnly: false, search: "", statuses: ALL_STATUSES, ...overrides,
 });
 const data = {
   open: [pr("o/b", 1), pr("o/a", 2, { draft: true }), pr("x/c", 3)],
@@ -27,7 +27,7 @@ describe("prsView: what the PRs tab shows", () => {
 
   test("filters: organisation, drafts, others, search", () => {
     expect(numbers(prsView(data, choices({ organisation: "o" }), "s1").open)).toEqual([2, 1]);
-    expect(numbers(prsView(data, choices({ drafts: false, others: false }), "s1").open)).toEqual([1, 3]);
+    expect(numbers(prsView(data, choices({ drafts: false, sources: ["mine"] }), "s1").open)).toEqual([1, 3]);
     expect(numbers(prsView(data, choices({ search: "#3" }), "s1").open)).toEqual([3]);
   });
 
@@ -39,7 +39,7 @@ describe("prsView: what the PRs tab shows", () => {
   });
 
   test("current session only, without others' PRs: only my PRs this session watches", () => {
-    const view = prsView({ ...data, rows: [...data.rows, row("bot/dep#7", "s1")] }, choices({ sessionOnly: true, others: false }), "s1");
+    const view = prsView({ ...data, rows: [...data.rows, row("bot/dep#7", "s1")] }, choices({ sessionOnly: true, sources: ["mine"] }), "s1");
     expect(numbers(view.open)).toEqual([2]);
   });
 
@@ -98,7 +98,7 @@ describe("watched PRs come from their rows, with their real author", () => {
 
   test("others' PRs only with 'Show PRs that aren't mine'; mine always, even when the search hasn't found them yet", () => {
     const data2 = { open: [], rows: [mine("o/a#5"), row("bot/dep#7", "s1", { author: "bot", state: "OPEN" })], me: "me" };
-    expect(numbers(prsView(data2, choices({ others: false }), "s1").open)).toEqual([5]);
+    expect(numbers(prsView(data2, choices({ sources: ["mine"] }), "s1").open)).toEqual([5]);
     expect(numbers(prsView(data2, choices(), "s1").open)).toEqual([7, 5]);
   });
 
@@ -187,11 +187,11 @@ describe("readChoices: the stored preferences, with defaults for anything missin
   test("stored values, and unknown ones ignored", () => {
     const stored: Record<string, string> = {
       [CHOICE_KEYS.organisation]: "o", [CHOICE_KEYS.grouping]: "topic", [CHOICE_KEYS.sort]: "sideways",
-      [CHOICE_KEYS.drafts]: "false", [CHOICE_KEYS.others]: "false", [CHOICE_KEYS.sessionOnly]: "true",
+      [CHOICE_KEYS.drafts]: "false", [CHOICE_KEYS.sources]: "mine", [CHOICE_KEYS.sessionOnly]: "true",
       [CHOICE_KEYS.statuses]: "review,bogus,done",
     };
     expect(readChoices((key) => stored[key] ?? null)).toEqual(
-      choices({ organisation: "o", grouping: "topic", drafts: false, others: false, sessionOnly: true, statuses: ["review", "done"] }),
+      choices({ organisation: "o", grouping: "topic", drafts: false, sources: ["mine"], sessionOnly: true, statuses: ["review", "done"] }),
     );
     expect(readChoices((key) => (key === CHOICE_KEYS.statuses ? "" : null)).statuses).toEqual([]);
   });
@@ -256,5 +256,32 @@ describe("prsView: the repo filter, a checklist", () => {
     expect(readChoices((key) => (key === CHOICE_KEYS.repos ? "o/a,x/c" : null)).repos).toEqual(["o/a", "x/c"]);
     expect(readChoices(() => null).repos).toEqual([]);
     expect(choiceWrites("repos", ["o/a", "x/c"], "s1")).toContainEqual([CHOICE_KEYS.repos, "o/a,x/c"]);
+  });
+});
+
+describe("prsView: which PRs the list is made of (sources)", () => {
+  const req = pr("t/r", 40);
+  const inv = pr("t/i", 41);
+  const both = { ...data, requested: [req, pr("o/b", 1)], involved: [inv, req] };
+  const ids = (view: ReturnType<typeof prsView>) => view.open.flatMap((g) => g.prs.map((p) => `${p.repo}#${p.number}`)).sort();
+
+  test("the list is the ticked sources together", () => {
+    // o/b#1 is mine as well as requested: it's listed under Mine only.
+    expect(ids(prsView(both, choices({ sources: ["requested"] }), "s1"))).toEqual(["t/r#40"]);
+    expect(ids(prsView(both, choices({ sources: ["mine", "requested"] }), "s1"))).toContain("t/r#40");
+    expect(ids(prsView(both, choices({ sources: ["mine", "requested"] }), "s1"))).not.toContain("t/i#41");
+    expect(ids(prsView(both, choices({ sources: ["involved"] }), "s1"))).toEqual(["t/i#41"]);
+    expect(ids(prsView(both, choices({ sources: ["watched"] }), "s1"))).toEqual(["bot/dep#7"]);
+  });
+
+  test("the count's total is every source, ticked or not", () => {
+    const all = prsView(both, choices({ sources: ["mine", "requested", "involved", "watched"] }), "s1").openCount!;
+    expect(prsView(both, choices({ sources: ["requested"] }), "s1").openCount!.total).toBe(all.total);
+  });
+
+  test("defaults to Mine and Watched by others; the old 'not mine' box unticked becomes Mine only", () => {
+    expect(readChoices(() => null).sources).toEqual(["mine", "watched"]);
+    expect(readChoices((key) => (key === CHOICE_KEYS.others ? "false" : null)).sources).toEqual(["mine"]);
+    expect(readChoices((key) => (key === CHOICE_KEYS.sources ? "requested,bogus" : null)).sources).toEqual(["requested"]);
   });
 });

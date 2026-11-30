@@ -8,7 +8,8 @@ import type { WatchRowLike } from "./prs-view";
  * that it is in progress (`track`) and what came of it (`say`). Tested with a fake port; the GUI only wires it up.
  */
 export interface PanelPort {
-  myPrs(merged: boolean): Promise<LoadedPrs>;
+  /** `sources`: the extra lists to search ("requested", "involved"), as ticked. */
+  myPrs(merged: boolean, sources?: readonly string[]): Promise<LoadedPrs>;
   /** Every session's watches, and the gh user. */
   watches(): Promise<{ readonly rows: readonly WatchRowLike[]; readonly me?: string; readonly paused?: string }>;
   myPrTopics(sessionID: string, merged: boolean): Promise<readonly Topic[]>;
@@ -33,6 +34,8 @@ export interface Feedback {
 export interface LoadedPrs {
   readonly open: readonly MyPr[];
   readonly merged?: readonly MyPr[];
+  readonly requested?: readonly MyPr[];
+  readonly involved?: readonly MyPr[];
 }
 
 export interface PanelSession {
@@ -78,9 +81,14 @@ export function panelOperations(port: PanelPort, apply: (change: Change) => void
       if (me) apply({ kind: "me", me });
       apply({ kind: "paused", ...(paused ? { text: paused } : {}) });
     },
-    refreshPrs: async (merged: boolean) => {
-      const loaded = await track("Loading your PRs…", port.myPrs(merged));
-      apply({ kind: "prs", open: loaded.open, ...(merged && loaded.merged ? { merged: loaded.merged } : {}) });
+    refreshPrs: async (merged: boolean, sources?: readonly string[]) => {
+      const loaded = await track("Loading your PRs…", port.myPrs(merged, sources));
+      apply({
+        kind: "prs", open: loaded.open,
+        ...(merged && loaded.merged ? { merged: loaded.merged } : {}),
+        ...(loaded.requested ? { requested: loaded.requested } : {}),
+        ...(loaded.involved ? { involved: loaded.involved } : {}),
+      });
     },
     loadTopics: (sessionID: string, merged: boolean, hasTopics: boolean) =>
       track(hasTopics ? "Updating the topics…" : "Sorting your PRs into topics…", port.myPrTopics(sessionID, merged)),

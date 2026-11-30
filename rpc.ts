@@ -85,12 +85,14 @@ export const PrWatch = Rpc.define({
       },
     },
     myPrs: {
-      input: { type: "object", properties: { merged: { type: "boolean" } }, additionalProperties: false },
+      input: { type: "object", properties: { merged: { type: "boolean" }, sources: { type: "array", items: { type: "string" } } }, additionalProperties: false },
       output: {
         type: "object",
         properties: {
           open: { type: "array", items: myPr },
           merged: { type: "array", items: myPr },
+          requested: { type: "array", items: myPr },
+          involved: { type: "array", items: myPr },
           watched: { type: "array", items: { type: "string" } },
           watchedRows: { type: "array", items: row },
         },

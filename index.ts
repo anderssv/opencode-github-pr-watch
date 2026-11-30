@@ -20,7 +20,7 @@ import { Plugin } from "@opencode/plugin";
 import { botAdvicePrompt, countRun, failureExpired, seenFailures, diagnosisPrompt, parseBotAdvice, parseDiagnosis, refreshHistory } from "./core/advice";
 import { limitFromDurations, parseStallVerdict, stallPrompt } from "./core/timing";
 import { environmentsPrompt, matchWorkflow, parseEnvironments, parseRole, rolePrompt, type WorkflowRole } from "./core/workflow-role";
-import { configureGh, githubPaused, myMergedPrs, myOpenPrs, setGithubDebug, workflowSummary, type EnvironmentGuess, type RoleLookup, currentBranchPrUrl, failureExcerpt, runFailureExcerpt, runSnapshot, viewRun, runningPipelines, runProgress, workflowDurations, parsePrReference, prForRun, prSnapshot, resolveRepo, runGh, quickSnapshot, runGhFirst, type ReadPr, useCallCache } from "./core/github";
+import { configureGh, githubPaused, myMergedPrs, myOpenPrs, setGithubDebug, workflowSummary, type EnvironmentGuess, type RoleLookup, currentBranchPrUrl, failureExcerpt, runFailureExcerpt, runSnapshot, viewRun, runningPipelines, runProgress, workflowDurations, parsePrReference, prForRun, prSnapshot, resolveRepo, runGh, quickSnapshot, runGhFirst, type ReadPr, useCallCache, reviewRequestedPrs, involvedPrs } from "./core/github";
 import { findBranchUpdates, findPrMerges, findRunReruns , alreadyUpToDate , findBotRefreshes, commandDirectory, findGitPushes, findPrCreates, prUrlsIn } from "./core/merge-detection";
 import { formatWatch } from "./core/listing";
 import { beginCheck, claimOrphan, claimPolling, endCheck, dropMessagesFor, handToOwner, onCheckNow, ownsPolling, processState, releasePolling, requestChecks, resumeChanged, shouldAnnounceResume } from "./core/runtime";
@@ -514,9 +514,14 @@ export default Plugin.define({
         return { rows, ...(me ? { me } : {}), ...(paused ? { paused } : {}) };
       },
       myPrs: async (input) => {
-        const { merged } = input as { merged?: boolean };
+        const { merged, sources } = input as { merged?: boolean; sources?: string[] };
         const cwd = directory;
-        const open = await cachedSearch("open", () => myOpenPrs(runGh, cwd));
+        // GitHub allows 30 searches a minute: the extra sources are only searched when ticked (and kept a minute).
+        const [open, requested, involved] = await Promise.all([
+          cachedSearch("open", () => myOpenPrs(runGh, cwd)),
+          sources?.includes("requested") ? cachedSearch("requested", () => reviewRequestedPrs(runGh, cwd)) : undefined,
+          sources?.includes("involved") ? cachedSearch("involved", () => involvedPrs(runGh, cwd)) : undefined,
+        ]);
         const since = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
         const recent = merged ? await cachedSearch(`merged:${since}`, () => myMergedPrs(runGh, since, cwd)) : [];
         const { entries } = await ctx.storage.scan({ prefix: KEY_PREFIX });
@@ -530,7 +535,7 @@ export default Plugin.define({
             }),
           )
         ).flat();
-        return { open, merged: recent, watched: watches.map((w) => w.id), watchedRows };
+        return { open, merged: recent, ...(requested ? { requested } : {}), ...(involved ? { involved } : {}), watched: watches.map((w) => w.id), watchedRows };
       },
       // Topics for the gh user's PRs, from a light model of the panel session's own provider (the same guard as
       // watches). Kept for the same set of PRs, so the model is only asked again when the PRs change.

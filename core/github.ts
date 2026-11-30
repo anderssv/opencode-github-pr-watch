@@ -832,6 +832,19 @@ export async function myOpenPrs(gh: Gh, cwd: string): Promise<MyPr[]> {
   return raw.map(myPrFrom);
 }
 
+const openSearch = async (gh: Gh, filter: string[], cwd: string): Promise<MyPr[]> =>
+  (JSON.parse(await gh(["search", "prs", ...filter, "--state", "open", "--limit", "200", "--json", MY_PR_FIELDS], cwd)) as SearchedPr[]).map(myPrFrom);
+
+/** Open PRs whose review is requested from the gh user, directly or through a team. */
+export const reviewRequestedPrs = (gh: Gh, cwd: string) => openSearch(gh, ["--review-requested", "@me"], cwd);
+
+/** Open PRs the gh user is involved in (author, assignee, mentioned, commented) or has reviewed, each once. */
+export async function involvedPrs(gh: Gh, cwd: string): Promise<MyPr[]> {
+  const [involves, reviewed] = await Promise.all([openSearch(gh, ["--involves", "@me"], cwd), openSearch(gh, ["--reviewed-by", "@me"], cwd)]);
+  const seen = new Set<string>();
+  return [...involves, ...reviewed].filter((pr) => !seen.has(`${pr.repo}#${pr.number}`) && seen.add(`${pr.repo}#${pr.number}`));
+}
+
 /** PRs the gh user created that merged on or after the given day (YYYY-MM-DD). */
 export async function myMergedPrs(gh: Gh, since: string, cwd: string): Promise<MyPr[]> {
   const raw: SearchedPr[] = JSON.parse(

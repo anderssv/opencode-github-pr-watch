@@ -8,7 +8,7 @@ import { activities as trackActivities, errorText, panelOperations, type LoadedP
 import { DEMO_KEY, demoPort } from "../core/demo";
 import { emptyStore, sessionRows, update, type Change, type Store } from "../core/store";
 import { copyItems, lineDetail, pillView, prOfRow } from "../core/panel-text";
-import { ALL_STATUSES, choiceWrites, prsView, readSessionChoices, STATUS_LABELS, statusSummary, toggleStatus, type Grouping, type PrsChoices } from "../core/prs-view";
+import { ALL_STATUSES, choiceWrites, prsView, readSessionChoices, STATUS_LABELS, statusSummary, toggleStatus, type Grouping, type PrsChoices, SOURCE_LABELS, SOURCES, type Source } from "../core/prs-view";
 import { PrWatch } from "../rpc";
 import { STAGE_MARKS as STAGE_MARK, type Stage, type StageState } from "../core/progress";
 import { COLLAPSED_GROUPS_KEY, groupKey, pruneCollapsed, readCollapsed, toggleCollapsed, topicGroupNames, type ExistingGroups } from "../core/collapsed-groups";
@@ -60,6 +60,14 @@ const STAGE_LOOK: Record<StageState, Record<string, string>> = {
 };
 
 const TITLE = "Watched pull requests";
+const SOURCE_HINTS: Record<Source, string> = {
+  mine: "PRs you opened",
+  requested: "PRs where your review is requested, directly or through a team",
+  involved: "PRs you've commented on, reviewed, been mentioned or assigned in",
+  watched: "PRs a session watches that are none of the above (bots, colleagues)",
+};
+const sourceSummary = (sources: readonly Source[]) =>
+  sources.length === SOURCES.length ? "Show: All" : sources.length === 0 ? "Show: None" : sources.length === 1 ? `Show: ${SOURCE_LABELS[sources[0]!]}` : `Show: ${SOURCE_LABELS[sources[0]!]} + ${sources.length - 1}`;
 const SORTS: readonly { value: MyPrSort; label: string }[] = [
   { value: "name", label: "Sort by: Name" },
   { value: "newest", label: "Sort by: Newest PR" },
@@ -91,7 +99,7 @@ export default Plugin.define({
     const apply = (change: Change) => setStore((now) => update(now, change as Change<Row>));
 
     const appPort: PanelPort = {
-      myPrs: async (merged) => (await ctx.client.rpc(PrWatch).myPrs({ merged })) as LoadedPrs,
+      myPrs: async (merged, sources) => (await ctx.client.rpc(PrWatch).myPrs({ merged, ...(sources ? { sources: [...sources] } : {}) })) as LoadedPrs,
       watches: async () => (await ctx.client.rpc(PrWatch).watches({})) as { rows: Row[]; me?: string; paused?: string },
       myPrTopics: async (sessionID, merged) => ((await ctx.client.rpc(PrWatch).myPrTopics({ sessionID, merged })) as { topics: Topic[] }).topics,
       watch: async (sessionID, pr) => ((await ctx.client.rpc(PrWatch).watch({ sessionID, pr })) as { message: string }).message,
@@ -295,11 +303,13 @@ export default Plugin.define({
     const [myPrsError, setMyPrsError] = createSignal<string>();
     const [myPrsLoading, setMyPrsLoading] = createSignal(0);
     const [showMerged, setShowMerged] = createSignal(false);
+    // The sources ticked in the session the tab shows, so only those extra searches are made.
+    let shownSources: readonly string[] | undefined;
     const loadMyPrs = () => {
       const merged = showMerged();
       setMyPrsLoading((n) => n + 1);
       void ops
-        .refreshPrs(merged)
+        .refreshPrs(merged, shownSources)
         .then(() => setMyPrsError(undefined))
         .catch((err: unknown) => setMyPrsError(errorText(err)))
         .finally(() => setMyPrsLoading((n) => n - 1));
@@ -350,6 +360,7 @@ export default Plugin.define({
     const MyPrsView = (props: { readonly session: { readonly id: string; readonly directory: string; readonly server: { readonly id: string } } }): JSX.Element => {
       const error = myPrsError;
       const load = () => {
+        shownSources = choices().sources;
         loadMyPrs();
         loadTopics(props.session.id);
       };
@@ -358,6 +369,7 @@ export default Plugin.define({
       const view = () => prsView(store(), choices(), props.session.id, topics());
       const openSession = (row: Row) => () => port.openSession(props.session.server.id, row.sessionID!);
       let statusMenu: HTMLDetailsElement | undefined;
+      let sourceMenu: HTMLDetailsElement | undefined;
       let repoMenu: HTMLDetailsElement | undefined;
       const [moreFilters, setMoreFilters] = createSignal(false);
       const hiddenFilters = () => (choices().organisation ? 1 : 0) + (view().repoFilter.length > 0 ? 1 : 0) + (choices().statuses.length < ALL_STATUSES.length ? 1 : 0);
@@ -371,12 +383,13 @@ export default Plugin.define({
         const closeOutside = (event: PointerEvent) => {
           const target = event.target as Node;
           if (statusMenu?.open && !statusMenu.contains(target)) statusMenu.open = false;
+          if (sourceMenu?.open && !sourceMenu.contains(target)) sourceMenu.open = false;
           if (repoMenu?.open && !repoMenu.contains(target)) repoMenu.open = false;
           // The button that opens the button menu sits outside it, and counts as inside.
           if (buttonsMenu?.open && !buttonsArea?.contains(target)) buttonsMenu.open = false;
         };
         const closeOnEscape = (event: KeyboardEvent) => {
-          if (event.key === "Escape") for (const menu of [statusMenu, repoMenu, buttonsMenu]) if (menu?.open) menu.open = false;
+          if (event.key === "Escape") for (const menu of [statusMenu, sourceMenu, repoMenu, buttonsMenu]) if (menu?.open) menu.open = false;
         };
         document.addEventListener("pointerdown", closeOutside);
         document.addEventListener("keydown", closeOnEscape);
@@ -525,6 +538,36 @@ export default Plugin.define({
           </div>
           {/* Wraps when the panel is narrow: each control keeps at least SELECT_STYLE's min-width. */}
           <div style={{ display: "flex", "align-items": "center", gap: "8px", "flex-wrap": "wrap", "margin-top": "-8px" }}>
+            {/* Which PRs the list is made of: the ticked sources together. */}
+            <details ref={sourceMenu} style={{ ...SELECT_STYLE, position: "relative", padding: "0" }}>
+              <summary style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
+                {sourceSummary(choices().sources)} ▾
+              </summary>
+              <div
+                style={{
+                  position: "absolute", "z-index": "10", top: "calc(100% + 4px)", left: "0", "min-width": "100%", "box-sizing": "border-box",
+                  display: "flex", "flex-direction": "column", gap: "6px", padding: "8px", "border-radius": "6px",
+                  background: "var(--background-base, #1e1e1e)", border: "1px solid rgba(127,127,127,0.4)", "box-shadow": "0 4px 12px rgba(0,0,0,0.3)",
+                }}
+              >
+                <For each={SOURCES}>
+                  {(source) => (
+                    <label title={SOURCE_HINTS[source]} style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer", "white-space": "nowrap" }}>
+                      <input
+                        type="checkbox"
+                        checked={choices().sources.includes(source)}
+                        onChange={(event) => {
+                          const next = SOURCES.filter((s) => (s === source ? event.currentTarget.checked : choices().sources.includes(s)));
+                          choose("sources", next);
+                          load();
+                        }}
+                      />
+                      {SOURCE_LABELS[source]}
+                    </label>
+                  )}
+                </For>
+              </div>
+            </details>
             <select aria-label="Group by" value={choices().grouping}
               onChange={(event) => {
                 choose("grouping", event.currentTarget.value as Grouping);
@@ -548,10 +591,6 @@ export default Plugin.define({
             <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }}>
               <input type="checkbox" checked={choices().drafts} onChange={(event) => choose("drafts", event.currentTarget.checked)} />
               Show drafts
-            </label>
-            <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }} title="Watched PRs opened by others, such as bots or colleagues">
-              <input type="checkbox" checked={choices().others} onChange={(event) => choose("others", event.currentTarget.checked)} />
-              Show PRs that aren't mine
             </label>
             <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }} title="Only the PRs and runs this session watches">
               <input type="checkbox" checked={choices().sessionOnly} onChange={(event) => choose("sessionOnly", event.currentTarget.checked)} />

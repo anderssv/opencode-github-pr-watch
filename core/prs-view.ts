@@ -46,7 +46,8 @@ export interface PrsChoices {
   readonly grouping: Grouping;
   readonly sort: MyPrSort;
   readonly drafts: boolean;
-  readonly others: boolean;
+  /** Which PRs the list is made of; together. */
+  readonly sources: readonly Source[];
   readonly sessionOnly: boolean;
   readonly search: string;
   readonly statuses: readonly Status[];
@@ -71,6 +72,10 @@ export interface PrsData<R extends WatchRowLike> {
   readonly open?: readonly MyPr[];
   /** Absent until the recently merged list has been loaded. */
   readonly merged?: readonly MyPr[];
+  /** Open PRs whose review is requested from the gh user; absent until searched. */
+  readonly requested?: readonly MyPr[];
+  /** Open PRs the gh user is otherwise involved in (commented, reviewed, mentioned, assigned); absent until searched. */
+  readonly involved?: readonly MyPr[];
   readonly rows: readonly R[];
   /** The gh user; without it, a watched PR counts as theirs only when the search found it. */
   readonly me?: string;
@@ -103,6 +108,16 @@ export interface PrsView<R extends WatchRowLike> {
   readonly watchOf: (pr: MyPr) => R | undefined;
 }
 
+export type Source = "mine" | "requested" | "involved" | "watched";
+export const SOURCES: readonly Source[] = ["mine", "requested", "involved", "watched"];
+export const SOURCE_LABELS: Record<Source, string> = { mine: "Mine", requested: "Review requested", involved: "Other involvement", watched: "Watched by others" };
+
+/** Stored as a comma list; before sources there was only "show PRs that aren't mine", which maps onto them. */
+function readSources(stored: string | null, others: string | null): readonly Source[] {
+  if (stored !== null) return SOURCES.filter((s) => stored.split(",").includes(s));
+  return others === "false" ? ["mine"] : ["mine", "watched"];
+}
+
 export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsChoices, sessionID: string, topics?: readonly Topic[]): PrsView<R> {
   const rows = data.rows;
   const searched = data.open ?? [];
@@ -114,9 +129,21 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
     (row) =>
       PR_ROW.test(row.id) && !found.has(row.id) &&
       (row.state === "MERGED" ? row.tone !== "done" : row.state !== "CLOSED") &&
-      (mine(row) || choices.others),
+      true,
   );
-  const listed = [...searched, ...watchedExtra.map(prOfWatch)];
+  // Each PR in one source, the first that has it: mine, review requested, otherwise involved, watched by others.
+  const requested = (data.requested ?? []).filter((pr) => !found.has(idOf(pr)));
+  const requestedIds = new Set(requested.map(idOf));
+  const involved = (data.involved ?? []).filter((pr) => !found.has(idOf(pr)) && !requestedIds.has(idOf(pr)));
+  const involvedIds = new Set(involved.map(idOf));
+  const extra = watchedExtra.filter((row) => !requestedIds.has(row.id) && !involvedIds.has(row.id));
+  const bySource: Record<Source, MyPr[]> = {
+    mine: [...searched, ...extra.filter(mine).map(prOfWatch)],
+    requested,
+    involved,
+    watched: extra.filter((row) => !mine(row)).map(prOfWatch),
+  };
+  const listed = SOURCES.flatMap((source) => (choices.sources.includes(source) ? bySource[source] : []));
   const shownOpen = new Set(listed.map(idOf));
   // With "current session only", just the PRs this session watches.
   const unfilteredOpen = choices.sessionOnly ? watchedIn(listed, rows, sessionID) : listed;
@@ -152,7 +179,7 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
   const listedIds = new Set([...open, ...(merged ?? [])].map(idOf));
   const searching = choices.search.trim() !== "" || choices.statuses.length < ALL_STATUSES.length;
   const openGroups = group(open);
-  const total = searched.length + rows.filter((row) => PR_ROW.test(row.id) && !found.has(row.id) && (row.state === "MERGED" ? row.tone !== "done" : row.state !== "CLOSED")).length;
+  const total = SOURCES.reduce((n, source) => n + bySource[source].length, 0);
   const shownCount = openGroups.reduce((n, g) => n + g.prs.length, 0);
   // One list, newest merge first: what was merged lately reads best in the order it happened, not by repo or topic.
   const mergedFound = merged?.filter((pr) => matchesSearch(pr, choices.search));
@@ -188,6 +215,7 @@ export const CHOICE_KEYS = {
   sort: "pr-watch.my-prs.sort",
   drafts: "pr-watch.my-prs.drafts",
   others: "pr-watch.my-prs.others",
+  sources: "pr-watch.my-prs.sources",
   sessionOnly: "pr-watch.my-prs.session-only",
   statuses: "pr-watch.my-prs.statuses",
 } as const;
@@ -205,7 +233,7 @@ export function readChoices(stored: (key: string) => string | null): PrsChoices 
     grouping: GROUPINGS.find((g) => g === grouping) ?? "repo",
     sort: SORTS.find((s) => s === sort) ?? "name",
     drafts: stored(CHOICE_KEYS.drafts) !== "false",
-    others: stored(CHOICE_KEYS.others) !== "false",
+    sources: readSources(stored(CHOICE_KEYS.sources), stored(CHOICE_KEYS.others)),
     sessionOnly: stored(CHOICE_KEYS.sessionOnly) === "true",
     search: "",
     statuses: readStatuses(stored(CHOICE_KEYS.statuses)),

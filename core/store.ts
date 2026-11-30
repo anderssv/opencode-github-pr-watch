@@ -14,6 +14,9 @@ export interface Store<R extends WatchRowLike = WatchRowLike> {
   readonly open?: readonly MyPr[];
   /** Merged in the last 7 days; absent until asked for. */
   readonly merged?: readonly MyPr[];
+  /** Open PRs whose review is requested from the gh user, and those they're otherwise involved in; only once searched. */
+  readonly requested?: readonly MyPr[];
+  readonly involved?: readonly MyPr[];
   /** The gh user, to tell their PRs from others' among the watched ones. */
   readonly me?: string;
   /** Why every GitHub call is paused (a rate limit, the network), and until when. */
@@ -24,7 +27,7 @@ export type Change<R extends WatchRowLike = WatchRowLike> =
   | { readonly kind: "rows"; readonly rows: readonly R[] }
   /** One watch checked (its new row), or stopped (no row). */
   | { readonly kind: "row"; readonly id: string; readonly row?: R }
-  | { readonly kind: "prs"; readonly open: readonly MyPr[]; readonly merged?: readonly MyPr[] }
+  | { readonly kind: "prs"; readonly open: readonly MyPr[]; readonly merged?: readonly MyPr[]; readonly requested?: readonly MyPr[]; readonly involved?: readonly MyPr[] }
   | { readonly kind: "me"; readonly me: string }
   | { readonly kind: "paused"; readonly text?: string };
 
@@ -41,7 +44,12 @@ export function update<R extends WatchRowLike>(store: Store<R>, change: Change<R
       return { ...store, rows };
     }
     case "prs":
-      return { ...store, open: change.open, ...(change.merged ? { merged: change.merged } : {}) };
+      return {
+        ...store, open: change.open,
+        ...(change.merged ? { merged: change.merged } : {}),
+        ...(change.requested ? { requested: change.requested } : {}),
+        ...(change.involved ? { involved: change.involved } : {}),
+      };
     case "me":
       return { ...store, me: change.me };
     case "paused": {
