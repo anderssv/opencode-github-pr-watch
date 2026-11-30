@@ -84,6 +84,8 @@ export interface PrsView<R extends WatchRowLike> {
   readonly runs: readonly R[];
   readonly open: readonly PrGroup[];
   readonly openEmpty?: string;
+  /** Set when filters hide some open PRs: how many are shown, of all the tab could list. */
+  readonly openCount?: { readonly shown: number; readonly total: number };
   readonly merged?: readonly PrGroup[];
   readonly mergedEmpty?: string;
   readonly organisations: readonly string[];
@@ -135,11 +137,14 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
   const listedIds = new Set([...open, ...(merged ?? [])].map(idOf));
   const searching = choices.search.trim() !== "" || choices.statuses.length < ALL_STATUSES.length;
   const openGroups = group(open);
+  const total = searched.length + rows.filter((row) => PR_ROW.test(row.id) && !found.has(row.id) && (row.state === "MERGED" ? row.tone !== "done" : row.state !== "CLOSED")).length;
+  const shownCount = openGroups.reduce((n, g) => n + g.prs.length, 0);
   // One list, newest merge first: what was merged lately reads best in the order it happened, not by repo or topic.
   const mergedFound = merged?.filter((pr) => matchesSearch(pr, choices.search));
   const mergedList = mergedFound && allPrs(mergedFound, organisation, "newest", true);
   const mergedGroups = mergedList && (mergedList.length > 0 ? [{ name: "Recently merged", kind: "all" as const, prs: mergedList }] : []);
   return {
+    ...(shownCount < total ? { openCount: { shown: shownCount, total } } : {}),
     // A run whose PR is listed shows on the PR's line instead.
     runs: runWatches(rows).filter((row) => !(row.forPr && listedIds.has(row.forPr)) && (!choices.sessionOnly || row.sessionID === sessionID) && shownStatus(row)),
     open: openGroups,

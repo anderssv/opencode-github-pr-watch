@@ -217,3 +217,12 @@ describe("a run on a PR's branch shows on the PR's line", () => {
     expect(prsView({ open: [], rows: [run] }, choices(), "s1").runs.map((r) => r.id)).toEqual(["o/a run 5"]);
   });
 });
+
+describe("prsView: how many PRs the filters show", () => {
+  test("shown of all open PRs, when filters hide some; nothing when all are shown", () => {
+    expect(prsView(data, choices(), "s1").openCount).toBeUndefined();
+    const searched = prsView(data, choices({ search: "nothing" }), "s1").openCount;
+    expect(searched?.shown).toBe(0);
+    expect(searched!.total).toBeGreaterThan(0);
+  });
+});
