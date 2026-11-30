@@ -8,7 +8,7 @@ const pr = (repo: string, number: number, extra: Partial<MyPr> = {}): MyPr => ({
 const row = (id: string, sessionID: string, extra: Record<string, unknown> = {}) => ({ id, label: `${id} title of ${id}`, url: `u/${id}`, sessionID, ...extra });
 
 const choices = (overrides: Partial<PrsChoices> = {}): PrsChoices => ({
-  organisation: "", repos: [], grouping: "repo", sort: "name", drafts: true, sources: ["mine", "watched"], sessionOnly: false, search: "", statuses: ALL_STATUSES, ...overrides,
+  organisation: "", repos: [], grouping: "repo", sort: "name", drafts: true, sources: ["mine", "watched"], watched: "any", search: "", statuses: ALL_STATUSES, ...overrides,
 });
 const data = {
   open: [pr("o/b", 1), pr("o/a", 2, { draft: true }), pr("x/c", 3)],
@@ -32,14 +32,14 @@ describe("prsView: what the PRs tab shows", () => {
   });
 
   test("current session only: the PRs and runs this session watches, whoever opened them", () => {
-    const view = prsView(data, choices({ sessionOnly: true }), "s2");
+    const view = prsView(data, choices({ watched: "this-session" }), "s2");
     expect(numbers(view.open)).toEqual([7]);
     expect(view.runs).toEqual([]);
-    expect(prsView({ ...data, rows: [] }, choices({ sessionOnly: true }), "s2").openEmpty).toBe("No PRs watched in this session.");
+    expect(prsView({ ...data, rows: [] }, choices({ watched: "this-session" }), "s2").openEmpty).toBe("No PRs watched in this session.");
   });
 
   test("current session only, without others' PRs: only my PRs this session watches", () => {
-    const view = prsView({ ...data, rows: [...data.rows, row("bot/dep#7", "s1")] }, choices({ sessionOnly: true, sources: ["mine"] }), "s1");
+    const view = prsView({ ...data, rows: [...data.rows, row("bot/dep#7", "s1")] }, choices({ watched: "this-session", sources: ["mine"] }), "s1");
     expect(numbers(view.open)).toEqual([2]);
   });
 
@@ -187,11 +187,11 @@ describe("readChoices: the stored preferences, with defaults for anything missin
   test("stored values, and unknown ones ignored", () => {
     const stored: Record<string, string> = {
       [CHOICE_KEYS.organisation]: "o", [CHOICE_KEYS.grouping]: "topic", [CHOICE_KEYS.sort]: "sideways",
-      [CHOICE_KEYS.drafts]: "false", [CHOICE_KEYS.sources]: "mine", [CHOICE_KEYS.sessionOnly]: "true",
+      [CHOICE_KEYS.drafts]: "false", [CHOICE_KEYS.sources]: "mine", [CHOICE_KEYS.watched]: "this-session",
       [CHOICE_KEYS.statuses]: "review,bogus,done",
     };
     expect(readChoices((key) => stored[key] ?? null)).toEqual(
-      choices({ organisation: "o", grouping: "topic", drafts: false, sources: ["mine"], sessionOnly: true, statuses: ["review", "done"] }),
+      choices({ organisation: "o", grouping: "topic", drafts: false, sources: ["mine"], watched: "this-session", statuses: ["review", "done"] }),
     );
     expect(readChoices((key) => (key === CHOICE_KEYS.statuses ? "" : null)).statuses).toEqual([]);
   });
@@ -295,5 +295,19 @@ describe("prsView: what each source holds", () => {
     expect(view.unsearched).toEqual(["requested", "involved"]);
     const searched = prsView({ ...data, requested: [pr("t/r", 40)], involved: [] }, choices(), "s1");
     expect([searched.sourceCounts.requested, searched.sourceCounts.involved, searched.unsearched]).toEqual([1, 0, []]);
+  });
+});
+
+describe("prsView: watched by", () => {
+  test("any: everything; any session: only PRs some session watches; this session: only this session's", () => {
+    const ids = (view: ReturnType<typeof prsView>) => view.open.flatMap((g) => g.prs.map((p) => `${p.repo}#${p.number}`)).sort();
+    expect(ids(prsView(data, choices({ watched: "any-session" }), "s1"))).toEqual(["bot/dep#7", "o/a#2"]);
+    expect(ids(prsView(data, choices({ watched: "this-session" }), "s1"))).toEqual(["o/a#2"]);
+    expect(ids(prsView(data, choices({ watched: "any" }), "s1")).length).toBeGreaterThan(2);
+  });
+
+  test("the old 'current session only' box ticked becomes 'this session'; default any", () => {
+    expect(readChoices((key) => (key === CHOICE_KEYS.sessionOnly ? "true" : null)).watched).toBe("this-session");
+    expect(readChoices(() => null).watched).toBe("any");
   });
 });

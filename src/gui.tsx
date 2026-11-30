@@ -8,7 +8,7 @@ import { activities as trackActivities, errorText, panelOperations, type LoadedP
 import { DEMO_KEY, demoPort } from "../core/demo";
 import { emptyStore, sessionRows, update, type Change, type Store } from "../core/store";
 import { copyItems, lineDetail, pillView, prOfRow } from "../core/panel-text";
-import { ALL_STATUSES, choiceWrites, prsView, readSessionChoices, STATUS_LABELS, statusSummary, toggleStatus, type Grouping, type PrsChoices, SOURCE_LABELS, SOURCES, type Source } from "../core/prs-view";
+import { ALL_STATUSES, choiceWrites, prsView, readSessionChoices, STATUS_LABELS, statusSummary, toggleStatus, type Grouping, type PrsChoices, SOURCE_LABELS, SOURCES, type Source, WATCHED_LABELS, type WatchedBy } from "../core/prs-view";
 import { PrWatch } from "../rpc";
 import { STAGE_MARKS as STAGE_MARK, type Stage, type StageState } from "../core/progress";
 import { COLLAPSED_GROUPS_KEY, groupKey, pruneCollapsed, readCollapsed, setAllCollapsed, toggleCollapsed, topicGroupNames, type ExistingGroups } from "../core/collapsed-groups";
@@ -583,6 +583,10 @@ export default Plugin.define({
                 </For>
               </div>
             </details>
+            <select aria-label="Watched" value={choices().watched} onChange={(event) => choose("watched", event.currentTarget.value as WatchedBy)} style={SELECT_STYLE}
+              title="Only PRs a session watches, or this session">
+              <For each={Object.keys(WATCHED_LABELS) as WatchedBy[]}>{(w) => <option value={w}>{WATCHED_LABELS[w]}</option>}</For>
+            </select>
             <select aria-label="Group by" value={choices().grouping}
               onChange={(event) => {
                 choose("grouping", event.currentTarget.value as Grouping);
@@ -606,10 +610,6 @@ export default Plugin.define({
             <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }}>
               <input type="checkbox" checked={choices().drafts} onChange={(event) => choose("drafts", event.currentTarget.checked)} />
               Show drafts
-            </label>
-            <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }} title="Only the PRs and runs this session watches">
-              <input type="checkbox" checked={choices().sessionOnly} onChange={(event) => choose("sessionOnly", event.currentTarget.checked)} />
-              Current session only
             </label>
             {/* Org and Status narrow the list without being seen, so the toggle says how many are set. */}
             <span

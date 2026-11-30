@@ -48,7 +48,8 @@ export interface PrsChoices {
   readonly drafts: boolean;
   /** Which PRs the list is made of; together. */
   readonly sources: readonly Source[];
-  readonly sessionOnly: boolean;
+  /** Only PRs some session watches, or this session; "any" for all. */
+  readonly watched: WatchedBy;
   readonly search: string;
   readonly statuses: readonly Status[];
 }
@@ -112,6 +113,14 @@ export interface PrsView<R extends WatchRowLike> {
   readonly watchOf: (pr: MyPr) => R | undefined;
 }
 
+export type WatchedBy = "any" | "any-session" | "this-session";
+export const WATCHED_LABELS: Record<WatchedBy, string> = { any: "Watched: Any", "any-session": "Watched: By any session", "this-session": "Watched: By this session" };
+// Before this choice there was only "current session only", which maps onto it.
+function readWatched(stored: string | null, sessionOnly: string | null): WatchedBy {
+  if (stored === "any" || stored === "any-session" || stored === "this-session") return stored;
+  return sessionOnly === "true" ? "this-session" : "any";
+}
+
 export type Source = "mine" | "requested" | "involved" | "watched";
 export const SOURCES: readonly Source[] = ["mine", "requested", "involved", "watched"];
 export const SOURCE_LABELS: Record<Source, string> = { mine: "Mine", requested: "Review requested", involved: "Other: Involved", watched: "Other: Watched" };
@@ -151,9 +160,14 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
   const listed = SOURCES.flatMap((source) => (choices.sources.includes(source) ? bySource[source] : []));
   const shownOpen = new Set(listed.map(idOf));
   // With "current session only", just the PRs this session watches.
-  const unfilteredOpen = choices.sessionOnly ? watchedIn(listed, rows, sessionID) : listed;
+  const watchedIds = new Set(rows.flatMap((row) => [row.id, ...(row.forPr ? [row.forPr] : [])]));
+  const byWatch = (prs: MyPr[]) =>
+    choices.watched === "this-session" ? watchedIn(prs, rows, sessionID)
+    : choices.watched === "any-session" ? prs.filter((pr) => watchedIds.has(idOf(pr)))
+    : prs;
+  const unfilteredOpen = byWatch(listed);
   const recent = data.merged?.filter((pr) => !shownOpen.has(idOf(pr)));
-  const unfilteredMerged = recent && (choices.sessionOnly ? watchedIn(recent, rows, sessionID) : recent);
+  const unfilteredMerged = recent && byWatch(recent);
   const repos = [...new Set([...unfilteredOpen, ...(unfilteredMerged ?? [])].map((pr) => pr.repo))]
     .filter((repo) => !choices.organisation || repo.startsWith(`${choices.organisation}/`))
     .sort();
@@ -196,10 +210,10 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
       ...(openGroups[0] && openGroups[0].kind !== "all" ? { groupKind: openGroups[0].kind as "repo" | "topic" } : {}),
     },
     // A run whose PR is listed shows on the PR's line instead.
-    runs: runWatches(rows).filter((row) => !(row.forPr && listedIds.has(row.forPr)) && (!choices.sessionOnly || row.sessionID === sessionID) && shownStatus(row)),
+    runs: runWatches(rows).filter((row) => !(row.forPr && listedIds.has(row.forPr)) && (choices.watched !== "this-session" || row.sessionID === sessionID) && shownStatus(row)),
     open: openGroups,
     ...(openGroups.length === 0
-      ? { openEmpty: searching ? "No open PRs match." : choices.sessionOnly ? "No PRs watched in this session." : "No open PRs." }
+      ? { openEmpty: searching ? "No open PRs match." : choices.watched === "this-session" ? "No PRs watched in this session." : choices.watched === "any-session" ? "No watched PRs." : "No open PRs." }
       : {}),
     ...(mergedGroups ? { merged: mergedGroups } : {}),
     ...(mergedGroups && mergedGroups.length === 0 ? { mergedEmpty: choices.search.trim() !== "" ? "None match." : "None." } : {}),
@@ -224,6 +238,7 @@ export const CHOICE_KEYS = {
   others: "pr-watch.my-prs.others",
   sources: "pr-watch.my-prs.sources",
   sessionOnly: "pr-watch.my-prs.session-only",
+  watched: "pr-watch.my-prs.watched",
   statuses: "pr-watch.my-prs.statuses",
 } as const;
 
@@ -241,7 +256,7 @@ export function readChoices(stored: (key: string) => string | null): PrsChoices 
     sort: SORTS.find((s) => s === sort) ?? "name",
     drafts: stored(CHOICE_KEYS.drafts) !== "false",
     sources: readSources(stored(CHOICE_KEYS.sources), stored(CHOICE_KEYS.others)),
-    sessionOnly: stored(CHOICE_KEYS.sessionOnly) === "true",
+    watched: readWatched(stored(CHOICE_KEYS.watched), stored(CHOICE_KEYS.sessionOnly)),
     search: "",
     statuses: readStatuses(stored(CHOICE_KEYS.statuses)),
   };
