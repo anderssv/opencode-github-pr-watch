@@ -471,35 +471,17 @@ export default Plugin.define({
           </div>
           {/* About every watch, not the list: above the filters, where it's seen first. */}
           <Show when={store().paused}>{(text) => <div style={{ color: "var(--text-warning, #d29922)" }}>{text()}</div>}</Show>
-          <input
-            type="search"
-            placeholder="Search title, repo or #number"
-            aria-label="Search your PRs"
-            value={choices().search}
-            onInput={(event) => choose("search", event.currentTarget.value)}
-            // A fixed height: the host's input styles otherwise let it fill the panel's height.
-            style={{ ...SELECT_STYLE, flex: "0 0 auto", width: "100%", height: "32px", "min-height": "32px", "max-height": "32px", "box-sizing": "border-box", padding: "0 8px" }}
-          />
-          {/* Wraps when the panel is narrow: each control keeps at least SELECT_STYLE's min-width. */}
-          <div style={{ display: "flex", "align-items": "center", gap: "8px", "flex-wrap": "wrap", "margin-top": "-8px" }}>
-            <select aria-label="Group by" value={choices().grouping}
-              onChange={(event) => {
-                choose("grouping", event.currentTarget.value as Grouping);
-                loadTopics(props.session.id);
-              }} style={SELECT_STYLE}>
-              <option value="repo">Group by: Repo</option>
-              <option value="topic">Group by: Topic</option>
-              <option value="none">Group by: None</option>
-            </select>
-            <select aria-label="Sort" value={view().effectiveSort} onChange={(event) => choose("sort", event.currentTarget.value as MyPrSort)} style={SELECT_STYLE}>
-              <For each={SORTS}>
-                {(option) => (
-                  <option value={option.value} disabled={option.value === "name" && view().sortByNameDisabled}>
-                    {option.label}
-                  </option>
-                )}
-              </For>
-            </select>
+          {/* Search, then the line buttons' options and reload, at the top. */}
+          <div style={{ display: "flex", "align-items": "center", gap: "8px" }}>
+            <input
+              type="search"
+              placeholder="Search title, repo or #number"
+              aria-label="Search your PRs"
+              value={choices().search}
+              onInput={(event) => choose("search", event.currentTarget.value)}
+              // A fixed height: the host's input styles otherwise let it fill the panel's height.
+              style={{ ...SELECT_STYLE, flex: "1 1 auto", "min-width": "0", height: "32px", "min-height": "32px", "max-height": "32px", "box-sizing": "border-box", padding: "0 8px" }}
+            />
             {/* The host's own icon button, so it looks like the reload button next to it; a <summary> can't hold a
                 button, so the button opens the menu and the summary stays hidden. Not the gear: on each line the gear
                 opens the workflow run. */}
@@ -538,6 +520,27 @@ export default Plugin.define({
                 void ops.checkNow();
               }}
             />
+          </div>
+          {/* Wraps when the panel is narrow: each control keeps at least SELECT_STYLE's min-width. */}
+          <div style={{ display: "flex", "align-items": "center", gap: "8px", "flex-wrap": "wrap", "margin-top": "-8px" }}>
+            <select aria-label="Group by" value={choices().grouping}
+              onChange={(event) => {
+                choose("grouping", event.currentTarget.value as Grouping);
+                loadTopics(props.session.id);
+              }} style={SELECT_STYLE}>
+              <option value="repo">Group by: Repo</option>
+              <option value="topic">Group by: Topic</option>
+              <option value="none">Group by: None</option>
+            </select>
+            <select aria-label="Sort" value={view().effectiveSort} onChange={(event) => choose("sort", event.currentTarget.value as MyPrSort)} style={SELECT_STYLE}>
+              <For each={SORTS}>
+                {(option) => (
+                  <option value={option.value} disabled={option.value === "name" && view().sortByNameDisabled}>
+                    {option.label}
+                  </option>
+                )}
+              </For>
+            </select>
           </div>
           <div style={{ display: "flex", "align-items": "center", gap: "16px", "flex-wrap": "wrap", "font-size": "12px", opacity: "0.85", "margin-top": "-8px" }}>
             <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }}>
