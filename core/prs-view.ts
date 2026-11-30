@@ -84,7 +84,7 @@ export interface PrsView<R extends WatchRowLike> {
   readonly runs: readonly R[];
   readonly open: readonly PrGroup[];
   readonly openEmpty?: string;
-  /** Set when filters hide some open PRs: how many are shown, of all the tab could list. */
+  /** How many open PRs are shown, of all the tab could list. */
   readonly openCount?: { readonly shown: number; readonly total: number };
   readonly merged?: readonly PrGroup[];
   readonly mergedEmpty?: string;
@@ -144,7 +144,7 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
   const mergedList = mergedFound && allPrs(mergedFound, organisation, "newest", true);
   const mergedGroups = mergedList && (mergedList.length > 0 ? [{ name: "Recently merged", kind: "all" as const, prs: mergedList }] : []);
   return {
-    ...(shownCount < total ? { openCount: { shown: shownCount, total } } : {}),
+    openCount: { shown: shownCount, total },
     // A run whose PR is listed shows on the PR's line instead.
     runs: runWatches(rows).filter((row) => !(row.forPr && listedIds.has(row.forPr)) && (!choices.sessionOnly || row.sessionID === sessionID) && shownStatus(row)),
     open: openGroups,

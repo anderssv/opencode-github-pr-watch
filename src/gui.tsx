@@ -645,7 +645,11 @@ export default Plugin.define({
                   </section>
                 </Show>
                 <Show when={view().openCount}>
-                  {(count) => <div style={{ opacity: "0.7", "font-size": "12px" }}>Showing {count().shown} of {count().total} PRs</div>}
+                  {(count) => (
+                    <div style={{ opacity: "0.7", "font-size": "12px" }}>
+                      {count().shown === count().total ? `Showing all ${count().total} PRs` : `Showing ${count().shown} of ${count().total} PRs`}
+                    </div>
+                  )}
                 </Show>
                 <Show when={view().openEmpty === undefined} fallback={<div style={{ opacity: "0.6" }}>{view().openEmpty}</div>}>
                   <Groups groups={view().open} merged={false} />
