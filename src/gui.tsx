@@ -358,6 +358,8 @@ export default Plugin.define({
       const view = () => prsView(store(), choices(), props.session.id, topics());
       const openSession = (row: Row) => () => port.openSession(props.session.server.id, row.sessionID!);
       let statusMenu: HTMLDetailsElement | undefined;
+      const [moreFilters, setMoreFilters] = createSignal(false);
+      const hiddenFilters = () => (choices().organisation ? 1 : 0) + (choices().statuses.length < ALL_STATUSES.length ? 1 : 0);
       let buttonsMenu: HTMLDetailsElement | undefined;
       let buttonsArea: HTMLSpanElement | undefined;
       onMount(() => {
@@ -480,15 +482,6 @@ export default Plugin.define({
           />
           {/* Wraps when the panel is narrow: each control keeps at least SELECT_STYLE's min-width. */}
           <div style={{ display: "flex", "align-items": "center", gap: "8px", "flex-wrap": "wrap", "margin-top": "-8px" }}>
-            <select
-              aria-label="Organisation"
-              value={choices().organisation}
-              onChange={(event) => choose("organisation", event.currentTarget.value)}
-              style={SELECT_STYLE}
-            >
-              <option value="">Org: All</option>
-              <For each={view().organisations}>{(org) => <option value={org}>Org: {org}</option>}</For>
-            </select>
             <select aria-label="Group by" value={choices().grouping}
               onChange={(event) => {
                 choose("grouping", event.currentTarget.value as Grouping);
@@ -507,39 +500,6 @@ export default Plugin.define({
                 )}
               </For>
             </select>
-            <details ref={statusMenu} style={{ ...SELECT_STYLE, position: "relative", padding: "0" }}>
-              <summary style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
-                {statusSummary(choices().statuses)} ▾
-              </summary>
-              <div
-                style={{
-                  position: "absolute", "z-index": "10", top: "calc(100% + 4px)", left: "0", "min-width": "100%", "box-sizing": "border-box",
-                  display: "flex", "flex-direction": "column", gap: "6px", padding: "8px", "border-radius": "6px",
-                  background: "var(--background-base, #1e1e1e)", border: "1px solid rgba(127,127,127,0.4)", "box-shadow": "0 4px 12px rgba(0,0,0,0.3)",
-                }}
-              >
-                <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer", "white-space": "nowrap", "padding-bottom": "6px", "border-bottom": "1px solid rgba(127,127,127,0.25)" }}>
-                  <input
-                    type="checkbox"
-                    checked={choices().statuses.length === ALL_STATUSES.length}
-                    onChange={(event) => choose("statuses", toggleStatus(choices().statuses, "all", event.currentTarget.checked))}
-                  />
-                  All
-                </label>
-                <For each={ALL_STATUSES}>
-                  {(status) => (
-                    <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer", "white-space": "nowrap" }}>
-                      <input
-                        type="checkbox"
-                        checked={choices().statuses.includes(status)}
-                        onChange={(event) => choose("statuses", toggleStatus(choices().statuses, status, event.currentTarget.checked))}
-                      />
-                      {STATUS_LABELS[status]}
-                    </label>
-                  )}
-                </For>
-              </div>
-            </details>
             {/* The host's own icon button, so it looks like the reload button next to it; a <summary> can't hold a
                 button, so the button opens the menu and the summary stays hidden. Not the gear: on each line the gear
                 opens the workflow run. */}
@@ -592,7 +552,64 @@ export default Plugin.define({
               <input type="checkbox" checked={choices().sessionOnly} onChange={(event) => choose("sessionOnly", event.currentTarget.checked)} />
               Current session only
             </label>
+            {/* Org and Status narrow the list without being seen, so the toggle says how many are set. */}
+            <span
+              role="button"
+              tabindex="0"
+              aria-expanded={moreFilters()}
+              onClick={() => setMoreFilters(!moreFilters())}
+              onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), setMoreFilters(!moreFilters()))}
+              style={{ cursor: "pointer", "margin-left": "auto", "white-space": "nowrap" }}
+            >
+              {moreFilters() ? "▾" : "▸"} More filters{hiddenFilters() > 0 ? ` (${hiddenFilters()} set)` : ""}
+            </span>
           </div>
+          <Show when={moreFilters()}>
+            <div style={{ display: "flex", "align-items": "center", gap: "8px", "flex-wrap": "wrap", "margin-top": "-8px" }}>
+              <select
+                aria-label="Organisation"
+                value={choices().organisation}
+                onChange={(event) => choose("organisation", event.currentTarget.value)}
+                style={SELECT_STYLE}
+              >
+                <option value="">Org: All</option>
+                <For each={view().organisations}>{(org) => <option value={org}>Org: {org}</option>}</For>
+              </select>
+              <details ref={statusMenu} style={{ ...SELECT_STYLE, position: "relative", padding: "0" }}>
+                <summary style={{ cursor: "pointer", height: "100%", display: "flex", "align-items": "center", "box-sizing": "border-box", padding: "0 6px", margin: "0", "list-style": "none", "white-space": "nowrap", overflow: "hidden", "text-overflow": "ellipsis" }}>
+                  {statusSummary(choices().statuses)} ▾
+                </summary>
+                <div
+                  style={{
+                    position: "absolute", "z-index": "10", top: "calc(100% + 4px)", left: "0", "min-width": "100%", "box-sizing": "border-box",
+                    display: "flex", "flex-direction": "column", gap: "6px", padding: "8px", "border-radius": "6px",
+                    background: "var(--background-base, #1e1e1e)", border: "1px solid rgba(127,127,127,0.4)", "box-shadow": "0 4px 12px rgba(0,0,0,0.3)",
+                  }}
+                >
+                  <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer", "white-space": "nowrap", "padding-bottom": "6px", "border-bottom": "1px solid rgba(127,127,127,0.25)" }}>
+                    <input
+                      type="checkbox"
+                      checked={choices().statuses.length === ALL_STATUSES.length}
+                      onChange={(event) => choose("statuses", toggleStatus(choices().statuses, "all", event.currentTarget.checked))}
+                    />
+                    All
+                  </label>
+                  <For each={ALL_STATUSES}>
+                    {(status) => (
+                      <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer", "white-space": "nowrap" }}>
+                        <input
+                          type="checkbox"
+                          checked={choices().statuses.includes(status)}
+                          onChange={(event) => choose("statuses", toggleStatus(choices().statuses, status, event.currentTarget.checked))}
+                        />
+                        {STATUS_LABELS[status]}
+                      </label>
+                    )}
+                  </For>
+                </div>
+              </details>
+            </div>
+          </Show>
           {/* GitHub paused or slowed (shown at the top) says more than a load error. */}
           <Show when={!store().paused && error()}>{(text) => <div style={{ color: "var(--text-danger, #c33)" }}>Could not load your PRs: {text()}</div>}</Show>
           <Show when={choices().grouping === "topic" && topicsError()}>
