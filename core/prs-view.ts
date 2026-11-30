@@ -114,7 +114,7 @@ export interface PrsView<R extends WatchRowLike> {
 }
 
 export type WatchedBy = "any" | "any-session" | "this-session";
-export const WATCHED_LABELS: Record<WatchedBy, string> = { any: "Watched: Any", "any-session": "Watched: By any session", "this-session": "Watched: By this session" };
+export const WATCHED_LABELS: Record<WatchedBy, string> = { any: "All PRs", "any-session": "Watched", "this-session": "Watched in this session" };
 // Before this choice there was only "current session only", which maps onto it.
 function readWatched(stored: string | null, sessionOnly: string | null): WatchedBy {
   if (stored === "any" || stored === "any-session" || stored === "this-session") return stored;
