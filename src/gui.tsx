@@ -223,6 +223,13 @@ export default Plugin.define({
     }): JSX.Element => {
       const runLinks = () => line.row?.runLinks ?? (line.row?.runUrl ? [{ label: "Open the run", url: line.row.runUrl }] : []);
       // Right click: every action of the line, also those whose buttons are hidden.
+      // Every watch is checked every 30 seconds; the updating mark only shows when a check takes more than 3 seconds.
+      const [slowUpdate, setSlowUpdate] = createSignal(false);
+      createEffect(() => {
+        if (!line.row?.updating) return setSlowUpdate(false);
+        const timer = setTimeout(() => setSlowUpdate(true), 3_000);
+        onCleanup(() => clearTimeout(timer));
+      });
       const [menuAt, setMenuAt] = createSignal<{ x: number; y: number }>();
       createEffect(() => {
         if (!menuAt()) return;
@@ -301,21 +308,25 @@ export default Plugin.define({
             >
               {(row) => (
               // The PR itself (a draft, conflicts, behind) and where it is, on hover.
-              <span title={row().detail} style={{ display: "inline-flex" }}>
-                <Show when={row().tone === "waiting" && !row().attention} fallback={<ctx.ui.Icon name={LOOK[row().tone].icon} size="small" />}>
-                  <PauseIcon />
-                </Show>
-              </span>
+              <ctx.ui.Tooltip value={row().detail}>
+                <span style={{ display: "inline-flex" }}>
+                  <Show when={row().tone === "waiting" && !row().attention} fallback={<ctx.ui.Icon name={LOOK[row().tone].icon} size="small" />}>
+                    <PauseIcon />
+                  </Show>
+                </span>
+              </ctx.ui.Tooltip>
             )}
             </Show>
           </span>
           <div style={{ flex: "1", "min-width": "0" }}>
             <div style={{ "overflow-wrap": "anywhere" }}>
               {line.text}
-              <Show when={line.row?.updating}>
-                <span class="pr-watch-spinning" title="Fetching the latest state from GitHub" style={{ display: "inline-flex", "vertical-align": "middle", "margin-left": "6px", opacity: "0.6" }}>
-                  <ctx.ui.Icon name="refresh" size="small" />
-                </span>
+              <Show when={slowUpdate()}>
+                <ctx.ui.Tooltip value="Fetching the latest state from GitHub (taking longer than usual)">
+                  <span class="pr-watch-spinning" style={{ display: "inline-flex", "vertical-align": "middle", "margin-left": "6px", opacity: "0.6" }}>
+                    <ctx.ui.Icon name="refresh" size="small" />
+                  </span>
+                </ctx.ui.Tooltip>
               </Show>
             </div>
             <Show when={line.row?.track} fallback={<div style={{ opacity: "0.6", "font-size": "12px" }}>{line.detail}</div>}>

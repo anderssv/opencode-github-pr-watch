@@ -6,7 +6,7 @@ import { nextStep, type PrFacts } from "./pr-facts";
  * A run approval shows on the step it holds up: the checks before the merge, the deploy after it.
  */
 /** Raised when the track's wording changes, so watches note the new wording instead of sending it as progress. */
-export const TRACK_VERSION = 3;
+export const TRACK_VERSION = 4;
 
 export type StageState = "done" | "running" | "waiting" | "failed" | "upcoming";
 
@@ -64,6 +64,8 @@ export function progressTrack(facts: PrFacts, now: number): Stage[] {
     merged ? stage("Merge", "done")
     : step === "READY" ? (facts.autoMerge ? stage("Merge", "running", "auto-merge") : stage("Merge", "waiting", "ready to merge"))
     : step === "WAIT_DEPLOY" ? stage("Merge", "running", `waiting for ${base} to finish deploying`)
+    : facts.branch === "CONFLICT" ? stage("Merge", "failed", `conflicts with ${base}`)
+    : facts.branch === "BEHIND" && !facts.autoMerge ? stage("Merge", "waiting", `behind ${base}`)
     : stage("Merge", "upcoming");
 
   const deploy = deployStage(facts, "Deploy");

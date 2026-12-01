@@ -79,3 +79,10 @@ describe("the Review stage names who is asked", () => {
     });
   });
 });
+
+describe("the Merge stage shows what blocks the merge in the branch", () => {
+  test("a conflict is red; behind (no auto-merge) is yellow", () => {
+    expect(progressTrack(aFacts({ branch: "CONFLICT" }), NOW)[2]).toEqual({ name: "Merge", state: "failed", detail: "conflicts with main" });
+    expect(progressTrack(aFacts({ branch: "BEHIND" }), NOW)[2]).toEqual({ name: "Merge", state: "waiting", detail: "behind main" });
+  });
+});
