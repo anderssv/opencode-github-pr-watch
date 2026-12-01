@@ -328,3 +328,9 @@ describe("prsView: ignored PRs", () => {
     expect(readChoices((key) => (key === CHOICE_KEYS.showIgnored ? "true" : null)).showIgnored).toBe(true);
   });
 });
+
+describe("prsView: the repo checklist with All unticked", () => {
+  test("lists no PRs", () => {
+    expect(prsView(data, choices({ repos: ["(none)"] }), "s1").open).toEqual([]);
+  });
+});

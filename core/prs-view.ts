@@ -1,3 +1,4 @@
+import { NONE } from "./checklist";
 import { allPrs, byRepo, matchesSearch, organisationsOf, runWatches, watchedIn, type MyPr, type MyPrSort } from "./my-prs";
 import { byTopic, type Topic } from "./topics";
 
@@ -179,8 +180,10 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
     .sort();
   // Ticked repos no longer in the list (their PRs merged, or another organisation chosen) are left out; with none left
   // it's All, not an empty list.
-  const repoFilter = choices.repos.filter((r) => repos.includes(r));
-  const inRepo = (prs: MyPr[]) => (repoFilter.length > 0 ? prs.filter((pr) => repoFilter.includes(pr.repo)) : prs);
+  // All unticked (NONE) lists none.
+  const noRepos = choices.repos.includes(NONE);
+  const repoFilter = noRepos ? [NONE] : choices.repos.filter((r) => repos.includes(r));
+  const inRepo = (prs: MyPr[]) => (noRepos ? [] : repoFilter.length > 0 ? prs.filter((pr) => repoFilter.includes(pr.repo)) : prs);
   const open = notIgnored(inRepo(unfilteredOpen));
   const merged = unfilteredMerged && notIgnored(inRepo(unfilteredMerged));
   const byTopicNow = choices.grouping === "topic" && topics !== undefined;
