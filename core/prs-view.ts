@@ -48,6 +48,8 @@ export interface PrsChoices {
   readonly drafts: boolean;
   /** Which PRs the list is made of; together. */
   readonly sources: readonly Source[];
+  /** Ignored PRs are listed too (dimmed). */
+  readonly showIgnored: boolean;
   /** Only PRs some session watches, or this session; "any" for all. */
   readonly watched: WatchedBy;
   readonly search: string;
@@ -101,6 +103,8 @@ export interface PrsView<R extends WatchRowLike> {
   readonly sourceCounts: Partial<Record<Source, number>>;
   /** The sources searched on GitHub when ticked that haven't been searched: the count's total leaves them out. */
   readonly unsearched: readonly Source[];
+  /** Whether a PR is ignored (shown dimmed with Show ignored). */
+  readonly isIgnored: (pr: Pick<MyPr, "repo" | "number">) => boolean;
   /** The repos in the list (within the chosen organisation), for the repo filter. */
   readonly repos: readonly string[];
   /** The repos filtered on: the ticked ones still in the list; empty is All. */
@@ -131,7 +135,9 @@ function readSources(stored: string | null, others: string | null): readonly Sou
   return others === "false" ? ["mine"] : ["mine", "watched"];
 }
 
-export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsChoices, sessionID: string, topics?: readonly Topic[]): PrsView<R> {
+export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsChoices, sessionID: string, topics?: readonly Topic[], ignored: readonly string[] = []): PrsView<R> {
+  const ignoredIds = new Set(ignored);
+  const notIgnored = (prs: MyPr[]) => (choices.showIgnored ? prs : prs.filter((pr) => !ignoredIds.has(idOf(pr))));
   const rows = data.rows;
   const searched = data.open ?? [];
   const found = new Set(searched.map(idOf));
@@ -175,8 +181,8 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
   // it's All, not an empty list.
   const repoFilter = choices.repos.filter((r) => repos.includes(r));
   const inRepo = (prs: MyPr[]) => (repoFilter.length > 0 ? prs.filter((pr) => repoFilter.includes(pr.repo)) : prs);
-  const open = inRepo(unfilteredOpen);
-  const merged = unfilteredMerged && inRepo(unfilteredMerged);
+  const open = notIgnored(inRepo(unfilteredOpen));
+  const merged = unfilteredMerged && notIgnored(inRepo(unfilteredMerged));
   const byTopicNow = choices.grouping === "topic" && topics !== undefined;
   const effectiveSort: MyPrSort = choices.grouping === "topic" && choices.sort === "name" ? "newest" : choices.sort;
   const organisation = choices.organisation || undefined;
@@ -220,6 +226,7 @@ export function prsView<R extends WatchRowLike>(data: PrsData<R>, choices: PrsCh
     organisations: organisationsOf([...unfilteredOpen, ...(unfilteredMerged ?? [])]),
     repos,
     repoFilter,
+    isIgnored: (pr: Pick<MyPr, "repo" | "number">) => ignoredIds.has(`${pr.repo}#${pr.number}`),
     sourceCounts: Object.fromEntries(SOURCES.filter((s) => !unsearched.includes(s)).map((s) => [s, bySource[s].length])),
     unsearched,
     effectiveSort,
@@ -239,6 +246,7 @@ export const CHOICE_KEYS = {
   sources: "pr-watch.my-prs.sources",
   sessionOnly: "pr-watch.my-prs.session-only",
   watched: "pr-watch.my-prs.watched",
+  showIgnored: "pr-watch.my-prs.show-ignored",
   statuses: "pr-watch.my-prs.statuses",
 } as const;
 
@@ -256,6 +264,7 @@ export function readChoices(stored: (key: string) => string | null): PrsChoices 
     sort: SORTS.find((s) => s === sort) ?? "name",
     drafts: stored(CHOICE_KEYS.drafts) !== "false",
     sources: readSources(stored(CHOICE_KEYS.sources), stored(CHOICE_KEYS.others)),
+    showIgnored: stored(CHOICE_KEYS.showIgnored) === "true",
     watched: readWatched(stored(CHOICE_KEYS.watched), stored(CHOICE_KEYS.sessionOnly)),
     search: "",
     statuses: readStatuses(stored(CHOICE_KEYS.statuses)),

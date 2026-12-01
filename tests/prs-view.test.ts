@@ -8,7 +8,7 @@ const pr = (repo: string, number: number, extra: Partial<MyPr> = {}): MyPr => ({
 const row = (id: string, sessionID: string, extra: Record<string, unknown> = {}) => ({ id, label: `${id} title of ${id}`, url: `u/${id}`, sessionID, ...extra });
 
 const choices = (overrides: Partial<PrsChoices> = {}): PrsChoices => ({
-  organisation: "", repos: [], grouping: "repo", sort: "name", drafts: true, sources: ["mine", "watched"], watched: "any", search: "", statuses: ALL_STATUSES, ...overrides,
+  organisation: "", repos: [], grouping: "repo", sort: "name", drafts: true, sources: ["mine", "watched"], watched: "any", showIgnored: false, search: "", statuses: ALL_STATUSES, ...overrides,
 });
 const data = {
   open: [pr("o/b", 1), pr("o/a", 2, { draft: true }), pr("x/c", 3)],
@@ -309,5 +309,22 @@ describe("prsView: watched by", () => {
   test("the old 'current session only' box ticked becomes 'this session'; default any", () => {
     expect(readChoices((key) => (key === CHOICE_KEYS.sessionOnly ? "true" : null)).watched).toBe("this-session");
     expect(readChoices(() => null).watched).toBe("any");
+  });
+});
+
+describe("prsView: ignored PRs", () => {
+  const ids = (view: ReturnType<typeof prsView>) => view.open.flatMap((g) => g.prs.map((p) => `${p.repo}#${p.number}`));
+  test("left out, open and merged, unless shown; then marked", () => {
+    const hidden = prsView(data, choices(), "s1", undefined, ["o/b#1", "o/a#9"]);
+    expect(ids(hidden)).not.toContain("o/b#1");
+    expect(numbers(hidden.merged!)).toEqual([]);
+    const shown = prsView(data, choices({ showIgnored: true }), "s1", undefined, ["o/b#1"]);
+    expect(ids(shown)).toContain("o/b#1");
+    expect(shown.isIgnored({ repo: "o/b", number: 1 })).toBe(true);
+  });
+
+  test("Show ignored is off by default and stored", () => {
+    expect(readChoices(() => null).showIgnored).toBe(false);
+    expect(readChoices((key) => (key === CHOICE_KEYS.showIgnored ? "true" : null)).showIgnored).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { IGNORED_KEY, readIgnored, toggleIgnored } from "../core/ignored";
 import { Portal } from "solid-js/web";
 import { createEffect, createSignal, For, Index, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
@@ -87,6 +88,12 @@ export default Plugin.define({
     // Shared by the pill and the PRs tab, so hiding a button applies to every line.
     const [hiddenButtons, setHiddenButtons] = createSignal<readonly RowButton[]>(readHiddenButtons(localStorage.getItem(HIDDEN_BUTTONS_KEY)));
     const [collapsed, setCollapsed] = createSignal<readonly string[]>(readCollapsed(localStorage.getItem(COLLAPSED_GROUPS_KEY)));
+    const [ignored, setIgnored] = createSignal<readonly string[]>(readIgnored(localStorage.getItem(IGNORED_KEY)));
+    const setIgnoredFor = (id: string, ignore: boolean) => {
+      const next = toggleIgnored(ignored(), id, ignore);
+      setIgnored(next);
+      localStorage.setItem(IGNORED_KEY, JSON.stringify(next));
+    };
     const toggleGroup = (key: string) => {
       const next = toggleCollapsed(collapsed(), key);
       setCollapsed(next);
@@ -205,6 +212,9 @@ export default Plugin.define({
       readonly onNewSession?: () => void;
       /** Opens the session watching the PR. */
       readonly onOpenSession?: () => void;
+      /** Ignore the PR, or stop ignoring it; only in the right-click menu. */
+      readonly ignored?: boolean;
+      readonly onIgnore?: () => void;
     }): JSX.Element => {
       const runLinks = () => line.row?.runLinks ?? (line.row?.runUrl ? [{ label: "Open the run", url: line.row.runUrl }] : []);
       // Right click: every action of the line, also those whose buttons are hidden.
@@ -223,10 +233,11 @@ export default Plugin.define({
         ...(line.row?.commentsUrl ? [{ icon: "speech-bubble" as IconName, label: "Open the unresolved comments", run: () => ctx.system.openExternal(line.row!.commentsUrl!) }] : []),
         { icon: "github" as IconName, label: "Open on GitHub", run: () => ctx.system.openExternal(line.url) },
         { icon: "copy" as IconName, label: "Copy link", run: () => void ctx.system.copy(line.url) },
+        ...(line.onIgnore ? [{ icon: (line.ignored ? "eye" : "outline-eye-slash") as IconName, label: line.ignored ? "Stop ignoring this PR" : "Ignore this PR", run: line.onIgnore }] : []),
       ];
       return (
         <div
-          style={{ display: "flex", "align-items": "flex-start", gap: "8px", "min-width": "0" }}
+          style={{ display: "flex", "align-items": "flex-start", gap: "8px", "min-width": "0", ...(line.ignored ? { opacity: "0.45" } : {}) }}
           onContextMenu={(event) => {
             event.preventDefault();
             setMenuAt({ x: event.clientX, y: event.clientY });
@@ -447,7 +458,7 @@ export default Plugin.define({
         localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify(next));
       };
       const choose = <K extends keyof PrsChoices>(key: K, value: PrsChoices[K]) => chooseFor(props.session.id, key, value);
-      const view = () => prsView(store(), choices(), props.session.id, topics());
+      const view = () => prsView(store(), choices(), props.session.id, topics(), ignored());
       const openSession = (row: Row) => () => port.openSession(props.session.server.id, row.sessionID!);
       let statusMenu: HTMLDetailsElement | undefined;
       let sourceMenu: HTMLDetailsElement | undefined;
@@ -501,6 +512,8 @@ export default Plugin.define({
             onWatch={!row() && !line.merged ? () => void ops.watch(props.session.id, line.pr).then((ok) => ok && load()) : undefined}
             onOpenSession={row()?.sessionID ? openSession(row()!) : undefined}
             onNewSession={() => void ops.startSession(props.session, line.pr)}
+            ignored={view().isIgnored(line.pr)}
+            onIgnore={() => setIgnoredFor(`${line.pr.repo}#${line.pr.number}`, !view().isIgnored(line.pr))}
           />
         );
       };
@@ -698,6 +711,10 @@ export default Plugin.define({
             <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }}>
               <input type="checkbox" checked={choices().drafts} onChange={(event) => choose("drafts", event.currentTarget.checked)} />
               Show drafts
+            </label>
+            <label style={{ display: "flex", "align-items": "center", gap: "6px", cursor: "pointer" }} title="PRs you ignored (right-click a PR), dimmed">
+              <input type="checkbox" checked={choices().showIgnored} onChange={(event) => choose("showIgnored", event.currentTarget.checked)} />
+              Show ignored
             </label>
             {/* Org and Status narrow the list without being seen, so the toggle says how many are set. */}
             <span
