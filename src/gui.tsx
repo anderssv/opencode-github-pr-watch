@@ -1,3 +1,4 @@
+import { Portal } from "solid-js/web";
 import { createEffect, createSignal, For, Index, onCleanup, onMount, Show, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
 import { ComposerPill, createKeyed, Panel, Plugin, Style, type ComposerPillTone, type IconName } from "@opencode/plugin/gui";
@@ -206,8 +207,71 @@ export default Plugin.define({
       readonly onOpenSession?: () => void;
     }): JSX.Element => {
       const runLinks = () => line.row?.runLinks ?? (line.row?.runUrl ? [{ label: "Open the run", url: line.row.runUrl }] : []);
+      // Right click: every action of the line, also those whose buttons are hidden.
+      const [menuAt, setMenuAt] = createSignal<{ x: number; y: number }>();
+      createEffect(() => {
+        if (!menuAt()) return;
+        const close = (event: KeyboardEvent) => event.key === "Escape" && setMenuAt(undefined);
+        document.addEventListener("keydown", close);
+        onCleanup(() => document.removeEventListener("keydown", close));
+      });
+      const actions = (): { icon: IconName; label: string; run: () => void }[] => [
+        ...runLinks().map((link) => ({ icon: "settings-gear" as IconName, label: link.label, run: () => ctx.system.openExternal(link.url) })),
+        ...(line.onOpenSession ? [{ icon: "speech-bubble" as IconName, label: `Open the watching session${line.row?.sessionTitle ? `: ${line.row.sessionTitle}` : ""}`, run: line.onOpenSession }] : []),
+        ...(line.onStop ? [{ icon: "outline-eye-slash" as IconName, label: "Stop watching", run: line.onStop }] : line.onWatch ? [{ icon: "eye" as IconName, label: "Watch in this session", run: line.onWatch }] : []),
+        ...(line.onNewSession ? [{ icon: "new-session" as IconName, label: "New session about this PR", run: line.onNewSession }] : []),
+        ...(line.row?.commentsUrl ? [{ icon: "speech-bubble" as IconName, label: "Open the unresolved comments", run: () => ctx.system.openExternal(line.row!.commentsUrl!) }] : []),
+        { icon: "github" as IconName, label: "Open on GitHub", run: () => ctx.system.openExternal(line.url) },
+        { icon: "copy" as IconName, label: "Copy link", run: () => void ctx.system.copy(line.url) },
+      ];
       return (
-        <div style={{ display: "flex", "align-items": "flex-start", gap: "8px", "min-width": "0" }}>
+        <div
+          style={{ display: "flex", "align-items": "flex-start", gap: "8px", "min-width": "0" }}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenuAt({ x: event.clientX, y: event.clientY });
+          }}
+        >
+          <Show when={menuAt()}>
+            {(at) => (
+              <Portal>
+                {/* A full-window layer under the menu: any click or right click outside closes it. */}
+                <div
+                  style={{ position: "fixed", inset: "0", "z-index": "1000" }}
+                  onClick={() => setMenuAt(undefined)}
+                  onContextMenu={(event) => (event.preventDefault(), setMenuAt(undefined))}
+                >
+                  <div
+                    role="menu"
+                    style={{
+                      position: "fixed", left: `${Math.min(at().x, window.innerWidth - 280)}px`, top: `${Math.min(at().y, window.innerHeight - 40 * actions().length)}px`,
+                      "min-width": "220px", "max-width": "320px", padding: "4px", display: "flex", "flex-direction": "column", "border-radius": "6px",
+                      background: "var(--background-base, #1e1e1e)", border: "1px solid rgba(127,127,127,0.4)", "box-shadow": "0 4px 12px rgba(0,0,0,0.3)", "font-size": "13px",
+                    }}
+                  >
+                    <For each={actions()}>
+                      {(action) => (
+                        <div
+                          role="menuitem"
+                          tabindex="0"
+                          class="pr-watch-menu-item"
+                          style={{ display: "flex", "align-items": "center", gap: "8px", padding: "6px 8px", "border-radius": "4px", cursor: "pointer" }}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setMenuAt(undefined);
+                            action.run();
+                          }}
+                        >
+                          <ctx.ui.Icon name={action.icon} size="small" />
+                          <span style={{ "overflow-wrap": "anywhere" }}>{action.label}</span>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                </div>
+              </Portal>
+            )}
+          </Show>
           {/* Every line has an icon here so the titles line up: the watch's state, or a dimmed ? when not watched. At the
               top, next to the title, when the text wraps. */}
           <span style={{ display: "inline-flex", "align-self": "flex-start", "margin-top": "2px" }}>
@@ -818,6 +882,7 @@ export default Plugin.define({
     // The host gives plugin pill popovers a fixed 320px (w-80) and has no width option. This widens only ours, matched
     // by its heading; the selector is host markup, not API, so if it changes the popover just falls back to 320px.
     ctx.add(Style, `@keyframes pr-watch-spin { to { transform: rotate(360deg); } } .pr-watch-spinning svg { animation: pr-watch-spin 0.9s linear infinite; }`);
+    ctx.add(Style, `.pr-watch-menu-item:hover, .pr-watch-menu-item:focus { background: rgba(127,127,127,0.18); outline: none; }`);
     ctx.add(Style, `[data-slot="session-plugin-pill-popover"][aria-label="${TITLE}"] { width: min(720px, calc(100vw - 56px)); }`);
 
     ctx.add(ComposerPill, {
