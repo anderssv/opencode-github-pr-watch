@@ -300,7 +300,18 @@ export default Plugin.define({
           </Show>
           {/* Every line has an icon here so the titles line up: the watch's state, or a dimmed ? when not watched. At the
               top, next to the title, when the text wraps. */}
-          <span style={{ display: "inline-flex", "align-self": "flex-start", "margin-top": "2px" }}>
+          {/* The updating mark sits on this icon's corner, out of the text flow, so it never moves the lines. */}
+          <span style={{ display: "inline-flex", "align-self": "flex-start", "margin-top": "2px", position: "relative" }}>
+            <Show when={slowUpdate()}>
+              <ctx.ui.Tooltip value="Fetching the latest state from GitHub (taking longer than usual)">
+                <span
+                  class="pr-watch-spinning"
+                  style={{ position: "absolute", right: "-6px", bottom: "-6px", display: "inline-flex", transform: "scale(0.6)", "border-radius": "50%", background: "var(--background-base, #1e1e1e)" }}
+                >
+                  <ctx.ui.Icon name="refresh" size="small" />
+                </span>
+              </ctx.ui.Tooltip>
+            </Show>
             <Show
               when={line.row}
               fallback={
@@ -324,13 +335,7 @@ export default Plugin.define({
           <div style={{ flex: "1", "min-width": "0" }}>
             <div style={{ "overflow-wrap": "anywhere" }}>
               {line.text}
-              <Show when={slowUpdate()}>
-                <ctx.ui.Tooltip value="Fetching the latest state from GitHub (taking longer than usual)">
-                  <span class="pr-watch-spinning" style={{ display: "inline-flex", "vertical-align": "middle", "margin-left": "6px", opacity: "0.6" }}>
-                    <ctx.ui.Icon name="refresh" size="small" />
-                  </span>
-                </ctx.ui.Tooltip>
-              </Show>
+
             </div>
             <Show when={line.row?.track} fallback={<div style={{ opacity: "0.6", "font-size": "12px" }}>{line.detail}</div>}>
               {(track) => (
