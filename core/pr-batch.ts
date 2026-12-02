@@ -14,7 +14,7 @@ const COMMENT_FIELDS = "id url authorAssociation author { login __typename }";
 // Read every round: what a PR's progress depends on, plus the markers that tell whether the rest has changed. Costs
 // the minimum (one point) for a few dozen PRs.
 const CHEAP_SELECTION = `
-  headRefOid state isDraft baseRefName title url reviewDecision mergeStateStatus mergedAt updatedAt
+  headRefOid state isDraft baseRefName title url reviewDecision mergeStateStatus mergedAt updatedAt additions deletions changedFiles
   mergeCommit { oid }
   autoMergeRequest { mergeMethod }
   author { login __typename }
@@ -74,6 +74,7 @@ export function toPrView(pr: Node): PrView {
     reviewRequests: reviewers,
     mergedAt: pr.mergedAt ?? null, mergeCommit: pr.mergeCommit ?? null,
     statusCheckRollup: checks,
+    ...(typeof pr.additions === "number" ? { size: { additions: pr.additions, deletions: pr.deletions, files: pr.changedFiles } } : {}),
   };
 }
 
@@ -87,7 +88,7 @@ const REPO = /^([\w.-]+)\/([\w.-]+)$/;
 
 // Only the state and the counts, so the marker is the same whether or not the check list is in the answer.
 /** Raised when the batcher changes, so a running process replaces the one it kept across a reload. */
-export const PR_BATCHER_VERSION = 4;
+export const PR_BATCHER_VERSION = 5;
 
 const countsOf = (node: Node) => {
   const rollup = node.commits?.nodes?.[0]?.commit?.statusCheckRollup;

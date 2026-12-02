@@ -1,3 +1,4 @@
+import type { PrSize } from "./my-prs";
 import { processState } from "./runtime";
 import { nextStep, type PrFacts, type Step } from "./pr-facts";
 import type { Watch } from "./watcher";
@@ -9,6 +10,7 @@ export type WatchTone = "pending" | "waiting" | "failed" | "done";
 
 export interface WatchRow {
   readonly updating?: true;
+  readonly size?: PrSize;
   /** Review threads nobody has resolved, shown as a badge on the line. */
   readonly unresolvedComments?: number;
   readonly commentsUrl?: string;
@@ -128,6 +130,7 @@ export function watchRows(watches: readonly Watch[], sessionID: string, now: num
         ...(watch.lastFacts?.author ? { author: watch.lastFacts.author } : {}),
         ...(watch.lastFacts && ["OPEN", "MERGED", "CLOSED"].includes(watch.lastFacts.state) ? { state: watch.lastFacts.state as "OPEN" | "MERGED" | "CLOSED" } : {}),
         ...(watch.lastFacts?.draft ? { draft: true } : {}),
+        ...(watch.lastFacts?.size ? { size: watch.lastFacts.size } : {}),
         ...(watch.lastFacts ? { track: progressTrack(watch.lastFacts, now) } : {}),
         ...(watch.lastFacts?.forPr !== undefined ? { forPr: `${watch.repo}#${watch.lastFacts.forPr}` } : {}),
         label: title ? `${watch.id} ${title}` : watch.id,

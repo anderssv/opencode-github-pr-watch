@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { copyItems, lineDetail, pillView, prOfRow } from "../core/panel-text";
+import { copyItems, lineDetail, pillView, prOfRow, sizeText } from "../core/panel-text";
 import { prList } from "../core/my-prs";
 import type { MyPr } from "../core/my-prs";
 
@@ -42,5 +42,18 @@ describe("copyItems: the pill's lines as a list to copy", () => {
       { id: "o/r run 99", label: "MAIN - Deployment pipeline", url: "https://github.com/o/r/actions/runs/99" },
     ];
     expect(prList(copyItems(rows))).toBe("- Fix the build: https://github.com/o/r/pull/7\n- MAIN - Deployment pipeline: https://github.com/o/r/actions/runs/99");
+  });
+});
+
+describe("a PR's size", () => {
+  test("lines added and removed, and files", () => {
+    expect(sizeText({ additions: 120, deletions: 8, files: 3 })).toBe("+120 −8 · 3 files");
+    expect(sizeText({ additions: 1, deletions: 0, files: 1 })).toBe("+1 −0 · 1 file");
+    expect(sizeText({ additions: 12_400, deletions: 300, files: 40 })).toBe("+12.4k −300 · 40 files");
+  });
+
+  test("on the line after the age", () => {
+    const pr = { repo: "o/r", number: 1, title: "t", url: "u", draft: false, createdAt: "2026-12-02T08:00:00Z", size: { additions: 5, deletions: 2, files: 1 } };
+    expect(lineDetail(pr, false, undefined, Date.parse("2026-12-02T10:00:00Z"))).toBe("open today · +5 −2 · 1 file");
   });
 });

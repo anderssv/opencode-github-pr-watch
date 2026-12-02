@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { allPrs, byRepo, matchesSearch, myPrFrom, prList, runWatches, watchedIn, withWatchedPrs, organisationsOf, prSessionPrompt, type MyPr } from "../core/my-prs";
+import { allPrs, byRepo, matchesSearch, myPrFrom, myPrFromNode, prList, runWatches, watchedIn, withWatchedPrs, organisationsOf, prSessionPrompt, type MyPr } from "../core/my-prs";
 
 const pr = (repo: string, number: number, extra: Partial<MyPr> = {}): MyPr => ({
   repo, number, title: `PR ${number}`, url: `https://github.com/${repo}/pull/${number}`, draft: false, createdAt: "2026-11-10T10:00:00Z", ...extra,
@@ -132,5 +132,17 @@ describe("current session only", () => {
     const prs = [pr("o/r", 1), pr("o/r", 2), pr("o/r", 3)];
     const rows = [{ id: "o/r#1", sessionID: "s1" }, { id: "o/r#2", sessionID: "s2" }];
     expect(watchedIn(prs, rows, "s1").map((p) => p.number)).toEqual([1]);
+  });
+});
+
+describe("myPrFromNode: a PR from GraphQL's search, with its size", () => {
+  test("read", () => {
+    expect(myPrFromNode({
+      number: 7, title: "Fix", url: "u", isDraft: false, createdAt: "c", mergedAt: null, repository: { nameWithOwner: "o/r" },
+      additions: 120, deletions: 8, changedFiles: 3,
+    })).toEqual({ repo: "o/r", number: 7, title: "Fix", url: "u", draft: false, createdAt: "c", size: { additions: 120, deletions: 8, files: 3 } });
+  });
+  test("merged: when", () => {
+    expect(myPrFromNode({ number: 7, title: "t", url: "u", isDraft: false, createdAt: "c", mergedAt: "m", repository: { nameWithOwner: "o/r" }, additions: 0, deletions: 0, changedFiles: 0 }).closedAt).toBe("m");
   });
 });

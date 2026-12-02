@@ -7,7 +7,40 @@ export interface MyPr {
   readonly createdAt: string;
   /** Set for merged PRs: when they were merged. */
   readonly closedAt?: string;
+  /** Lines added and removed, and files changed; absent where GitHub didn't say. */
+  readonly size?: PrSize;
 }
+
+export interface PrSize {
+  readonly additions: number;
+  readonly deletions: number;
+  readonly files: number;
+}
+
+/** A PR from GraphQL's search (see SEARCH_FIELDS in github.ts). */
+export interface SearchedNode {
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+  readonly isDraft: boolean;
+  readonly createdAt: string;
+  readonly mergedAt: string | null;
+  readonly repository: { readonly nameWithOwner: string };
+  readonly additions: number;
+  readonly deletions: number;
+  readonly changedFiles: number;
+}
+
+export const myPrFromNode = (node: SearchedNode): MyPr => ({
+  repo: node.repository.nameWithOwner,
+  number: node.number,
+  title: node.title,
+  url: node.url,
+  draft: node.isDraft,
+  createdAt: node.createdAt,
+  ...(node.mergedAt ? { closedAt: node.mergedAt } : {}),
+  size: { additions: node.additions, deletions: node.deletions, files: node.changedFiles },
+});
 
 export interface SearchedPr {
   readonly repository: { readonly nameWithOwner: string };

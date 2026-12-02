@@ -10,7 +10,8 @@ import type { Topic } from "../core/topics";
 import { activities as trackActivities, errorText, panelOperations, type LoadedPrs, type PanelPort, type PanelSession } from "../core/panel-operations";
 import { DEMO_KEY, demoPort } from "../core/demo";
 import { emptyStore, sessionRows, update, type Change, type Store } from "../core/store";
-import { copyItems, lineDetail, pillView, prOfRow } from "../core/panel-text";
+import { copyItems, lineDetail, pillView, prOfRow, sizeText } from "../core/panel-text";
+import type { PrSize } from "../core/my-prs";
 import { ALL_STATUSES, choiceWrites, prsView, readSessionChoices, STATUS_LABELS, statusSummary, toggleStatus, type Grouping, type PrsChoices, SOURCE_LABELS, SOURCES, type Source, WATCHED_LABELS, type WatchedBy } from "../core/prs-view";
 import { PrWatch } from "../rpc";
 import { STAGE_MARKS as STAGE_MARK, type Stage, type StageState } from "../core/progress";
@@ -26,6 +27,7 @@ interface Row {
   readonly track?: readonly Stage[];
   readonly attention?: true;
   readonly updating?: true;
+  readonly size?: PrSize;
   readonly unresolvedComments?: number;
   readonly commentsUrl?: string;
   readonly runUrl?: string;
@@ -383,6 +385,7 @@ export default Plugin.define({
         <PrLineView
           text={props.row.label}
           detail={props.row.detail}
+          {...(props.row.size ? { after: sizeText(props.row.size) } : {})}
           url={props.row.url}
           row={props.row}
           onStop={() => stopWatching(props.row.id)}

@@ -1,3 +1,4 @@
+import type { PrSize } from "./my-prs";
 import type { AttachedRun } from "./attached-runs";
 import type { PrComment } from "./comments";
 
@@ -30,6 +31,7 @@ export interface PrView {
   readonly statusCheckRollup: readonly CheckView[];
   /** Closed by the gh user itself (read from the close event); its watch ending is then nothing new to act on. */
   readonly closedByViewer?: true;
+  readonly size?: PrSize;
 }
 
 export interface JobView {
@@ -112,6 +114,8 @@ export interface PrFacts {
   readonly authorIsBot?: true;
   /** The gh user closed it. */
   readonly closedByViewer?: true;
+  /** Lines added and removed, and files changed. */
+  readonly size?: PrSize;
   /** The workflow run to open: the one still going, else a failed one, else the latest. */
   readonly runUrl?: string;
   /** Identifies one failure: the failed check's job link, or the failed deploy run and its attempt. */
@@ -269,6 +273,7 @@ export function factsFrom(
     ...(view.author?.login ? { author: view.author.login } : {}),
     ...(view.author?.is_bot ? { authorIsBot: true as const } : {}),
     ...(view.closedByViewer ? { closedByViewer: true as const } : {}),
+    ...(view.size ? { size: view.size } : {}),
     deployingOnBase: deployingOnBase(view.statusCheckRollup, baseRuns),
     baseRefName: view.baseRefName,
     review: REVIEWS[view.reviewDecision] ?? "NOT_REQUIRED",

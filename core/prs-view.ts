@@ -1,4 +1,5 @@
 import { NONE } from "./checklist";
+import type { PrSize } from "./my-prs";
 import { allPrs, byRepo, matchesSearch, organisationsOf, runWatches, watchedIn, type MyPr, type MyPrSort } from "./my-prs";
 import { byTopic, type Topic } from "./topics";
 
@@ -68,6 +69,7 @@ export interface WatchRowLike {
   readonly state?: string;
   readonly draft?: boolean;
   readonly forPr?: string;
+  readonly size?: PrSize;
 }
 
 /** The store's data (see store.ts): every session's watches, and the gh user's PRs as searched. */
@@ -303,5 +305,5 @@ const idOf = (pr: MyPr) => `${pr.repo}#${pr.number}`;
 /** A watched PR as a list entry, from its row: the watch knows no opening date. */
 function prOfWatch(row: WatchRowLike): MyPr {
   const [, repo, number] = row.id.match(PR_ROW)!;
-  return { repo: repo!, number: Number(number), title: row.label.slice(row.id.length + 1), url: row.url, draft: row.draft ?? false, createdAt: "" };
+  return { repo: repo!, number: Number(number), title: row.label.slice(row.id.length + 1), url: row.url, draft: row.draft ?? false, createdAt: "", ...(row.size ? { size: row.size } : {}) };
 }

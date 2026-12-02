@@ -14,7 +14,7 @@ import { noDebugLog, tolerate, type DebugLog } from "./debug-log";
 import { COMMENTS_QUERY, parseComments, type CommentRead } from "./comments";
 import { afterSuccess, budgetOf, classifyGhError, healthAfter, pausedText } from "./github-health";
 import { processState, sharedMap } from "./runtime";
-import { myPrFrom, type MyPr, type SearchedPr } from "./my-prs";
+import { myPrFromNode, type MyPr, type SearchedNode } from "./my-prs";
 import { runFacts } from "./run-facts";
 import { planSummary, type TerraformPlan } from "./terraform";
 import type { Snapshot } from "./watcher";
@@ -824,34 +824,45 @@ export async function finishedRunPlans(gh: Gh, repo: string, rollup: readonly Ch
   return { plans, complete };
 }
 
-const MY_PR_FIELDS = "repository,number,title,url,isDraft,createdAt,closedAt";
+const SEARCH_QUERY = `query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { number title url isDraft createdAt mergedAt repository { nameWithOwner } additions deletions changedFiles } }
+  }
+}`;
 
-/** Open PRs the gh user created, in every repo. */
-export async function myOpenPrs(gh: Gh, cwd: string): Promise<MyPr[]> {
-  const raw: SearchedPr[] = JSON.parse(await gh(["search", "prs", "--author", "@me", "--state", "open", "--limit", "200", "--json", MY_PR_FIELDS], cwd));
-  return raw.map(myPrFrom);
+/**
+ * PRs from GitHub's search, through GraphQL: one point per 100 (REST search allows 30 calls a minute), and each PR's
+ * size comes along. At most 200.
+ */
+async function searchPrs(gh: Gh, query: string, cwd: string): Promise<MyPr[]> {
+  const prs: MyPr[] = [];
+  let after: string | undefined;
+  do {
+    const answer = JSON.parse(await gh(["api", "graphql", "-f", `query=${SEARCH_QUERY}`, "-f", `q=is:pr ${query}`, ...(after ? ["-f", `after=${after}`] : [])], cwd)) as {
+      data: { search: { pageInfo: { hasNextPage: boolean; endCursor: string }; nodes: (SearchedNode | Record<string, never>)[] } };
+    };
+    prs.push(...answer.data.search.nodes.filter((n): n is SearchedNode => "number" in n).map(myPrFromNode));
+    after = answer.data.search.pageInfo.hasNextPage ? answer.data.search.pageInfo.endCursor : undefined;
+  } while (after && prs.length < 200);
+  return prs;
 }
 
-const openSearch = async (gh: Gh, filter: string[], cwd: string): Promise<MyPr[]> =>
-  (JSON.parse(await gh(["search", "prs", ...filter, "--state", "open", "--limit", "200", "--json", MY_PR_FIELDS], cwd)) as SearchedPr[]).map(myPrFrom);
+/** Open PRs the gh user created, in every repo. */
+export const myOpenPrs = (gh: Gh, cwd: string) => searchPrs(gh, "is:open author:@me", cwd);
 
 /** Open PRs whose review is requested from the gh user, directly or through a team. */
-export const reviewRequestedPrs = (gh: Gh, cwd: string) => openSearch(gh, ["--review-requested", "@me"], cwd);
+export const reviewRequestedPrs = (gh: Gh, cwd: string) => searchPrs(gh, "is:open review-requested:@me", cwd);
 
 /** Open PRs the gh user is involved in (author, assignee, mentioned, commented) or has reviewed, each once. */
 export async function involvedPrs(gh: Gh, cwd: string): Promise<MyPr[]> {
-  const [involves, reviewed] = await Promise.all([openSearch(gh, ["--involves", "@me"], cwd), openSearch(gh, ["--reviewed-by", "@me"], cwd)]);
+  const [involves, reviewed] = await Promise.all([searchPrs(gh, "is:open involves:@me", cwd), searchPrs(gh, "is:open reviewed-by:@me", cwd)]);
   const seen = new Set<string>();
   return [...involves, ...reviewed].filter((pr) => !seen.has(`${pr.repo}#${pr.number}`) && seen.add(`${pr.repo}#${pr.number}`));
 }
 
 /** PRs the gh user created that merged on or after the given day (YYYY-MM-DD). */
-export async function myMergedPrs(gh: Gh, since: string, cwd: string): Promise<MyPr[]> {
-  const raw: SearchedPr[] = JSON.parse(
-    await gh(["search", "prs", "--author", "@me", "--merged", "--merged-at", `>=${since}`, "--limit", "200", "--json", MY_PR_FIELDS], cwd),
-  );
-  return raw.map(myPrFrom);
-}
+export const myMergedPrs = (gh: Gh, since: string, cwd: string) => searchPrs(gh, `is:merged author:@me merged:>=${since}`, cwd);
 
 /**
  * The PR's check runs that are queued with no jobs behind an older run of their workflow waiting for run approval
