@@ -87,6 +87,7 @@ const SORTS: readonly { value: MyPrSort; label: string }[] = [
   { value: "name", label: "Sort by: Name" },
   { value: "newest", label: "Sort by: Newest PR" },
   { value: "oldest", label: "Sort by: Oldest PR" },
+  { value: "size", label: "Sort by: Largest PR" },
 ];
 const SELECT_STYLE = { flex: "1 1 150px", "min-width": "150px", "box-sizing": "border-box" as const, height: "30px", padding: "4px 6px", "border-radius": "6px", background: "transparent", color: "inherit", border: "1px solid rgba(127,127,127,0.4)" };
 

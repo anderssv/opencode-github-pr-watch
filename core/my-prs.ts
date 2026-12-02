@@ -67,12 +67,17 @@ const ownerOf = (repo: string) => repo.slice(0, repo.indexOf("/"));
 
 export const organisationsOf = (prs: readonly MyPr[]): string[] => [...new Set(prs.map((pr) => ownerOf(pr.repo)))].sort();
 
-export type MyPrSort = "name" | "newest" | "oldest";
+export type MyPrSort = "name" | "newest" | "oldest" | "size";
 
 // Merged PRs sort by when they merged, open ones by when they were opened.
 const timeOf = (pr: MyPr) => Date.parse(pr.closedAt ?? pr.createdAt);
 // Newest first; PRs from the same moment by number, the higher being the newer.
 const newer = (a: MyPr, b: MyPr) => timeOf(b) - timeOf(a) || b.number - a.number;
+const linesOf = (pr: MyPr) => (pr.size ? pr.size.additions + pr.size.deletions : -1);
+
+/** The order of PRs in a list: newest first ("name" too), oldest first, or largest first (lines changed). */
+export const comparePrs = (sort: MyPrSort) => (a: MyPr, b: MyPr) =>
+  sort === "oldest" ? newer(b, a) : sort === "size" ? linesOf(b) - linesOf(a) || newer(a, b) : newer(a, b);
 
 /**
  * PRs grouped by repo, only one organisation's when given, and without drafts when `drafts` is false. By name: repos A–Z, newest PR first. By newest: the repo
@@ -85,14 +90,15 @@ export function byRepo(prs: readonly MyPr[], organisation?: string, sort: MyPrSo
     if (!drafts && pr.draft) continue;
     groups.set(pr.repo, [...(groups.get(pr.repo) ?? []), pr]);
   }
-  const oldestFirst = sort === "oldest";
+  const order = comparePrs(sort);
   const listed = [...groups].map(([repo, list]) => ({
     repo,
-    prs: [...list].sort((a, b) => (oldestFirst ? newer(b, a) : newer(a, b))),
+    prs: [...list].sort(order),
   }));
   if (sort === "name") return listed.sort((a, b) => a.repo.localeCompare(b.repo));
   // Each repo's PRs are already in the chosen order, so its first PR decides where the repo goes.
-  return listed.sort((a, b) => (oldestFirst ? newer(b.prs[0]!, a.prs[0]!) : newer(a.prs[0]!, b.prs[0]!)));
+  // Repos follow their first PR: the newest, the oldest, or the largest.
+  return listed.sort((a, b) => order(a.prs[0]!, b.prs[0]!));
 }
 
 /** The first message of a session started for a PR from the side panel. */
@@ -127,7 +133,7 @@ export const runWatches = <R extends { readonly id: string }>(rows: readonly R[]
 export function allPrs(prs: readonly MyPr[], organisation?: string, sort: MyPrSort = "name", drafts = true): MyPr[] {
   return byRepo(prs, organisation, "name", drafts)
     .flatMap((group) => group.prs)
-    .sort((a, b) => (sort === "name" ? 0 : sort === "oldest" ? newer(b, a) : newer(a, b)));
+    .sort((a, b) => (sort === "name" ? 0 : comparePrs(sort)(a, b)));
 }
 
 /** The PRs a given session watches. */

@@ -334,3 +334,9 @@ describe("prsView: the repo checklist with All unticked", () => {
     expect(prsView(data, choices({ repos: ["(none)"] }), "s1").open).toEqual([]);
   });
 });
+
+describe("readChoices: sort by size is kept", () => {
+  test("stored size reads back", () => {
+    expect(readChoices((key) => (key === CHOICE_KEYS.sort ? "size" : null)).sort).toBe("size");
+  });
+});

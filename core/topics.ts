@@ -1,5 +1,5 @@
 import { answerShape, readAnswer, type AnswerSpec } from "./answer";
-import type { MyPr, MyPrSort } from "./my-prs";
+import { comparePrs, type MyPr, type MyPrSort } from "./my-prs";
 
 export interface Topic {
   readonly name: string;
@@ -116,8 +116,6 @@ export function parsePlacements(text: string, kept: readonly Topic[], fresh: rea
   return other >= 0 ? [...topics.slice(0, other), ...topics.slice(other + 1), topics[other]!] : topics;
 }
 
-const timeOf = (pr: MyPr) => Date.parse(pr.closedAt ?? pr.createdAt);
-const newer = (a: MyPr, b: MyPr) => timeOf(b) - timeOf(a) || b.number - a.number;
 
 /**
  * PRs grouped by topic, in the topics' order, PRs in the chosen order (by name keeps newest first), with the same
@@ -134,5 +132,5 @@ export function byTopic(prs: readonly MyPr[], topics: readonly Topic[], organisa
   }
   return [...groups]
     .filter(([, list]) => list.length > 0)
-    .map(([name, list]) => ({ name, prs: [...list].sort((a, b) => (sort === "oldest" ? newer(b, a) : newer(a, b))) }));
+    .map(([name, list]) => ({ name, prs: [...list].sort(comparePrs(sort)) }));
 }

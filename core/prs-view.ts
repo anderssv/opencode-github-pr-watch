@@ -256,7 +256,7 @@ export const CHOICE_KEYS = {
 } as const;
 
 const GROUPINGS: readonly Grouping[] = ["repo", "topic", "none"];
-const SORTS: readonly MyPrSort[] = ["name", "newest", "oldest"];
+const SORTS: readonly MyPrSort[] = ["name", "newest", "oldest", "size"];
 
 /** The stored choices, with defaults for anything missing or unknown. The search is never stored. */
 export function readChoices(stored: (key: string) => string | null): PrsChoices {

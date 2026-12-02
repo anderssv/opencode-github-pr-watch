@@ -146,3 +146,13 @@ describe("myPrFromNode: a PR from GraphQL's search, with its size", () => {
     expect(myPrFromNode({ number: 7, title: "t", url: "u", isDraft: false, createdAt: "c", mergedAt: "m", repository: { nameWithOwner: "o/r" }, additions: 0, deletions: 0, changedFiles: 0 }).closedAt).toBe("m");
   });
 });
+
+describe("sorting by size: lines changed, largest first", () => {
+  const sized = (repo: string, number: number, lines: number) => pr(repo, number, { size: { additions: lines, deletions: 0, files: 1 } });
+  const prs = [sized("o/a", 1, 10), sized("o/a", 2, 500), sized("o/b", 3, 50), pr("o/b", 4)];
+
+  test("PRs, and repos by their largest PR; PRs without a size last", () => {
+    expect(byRepo(prs, undefined, "size").map((g) => [g.repo, g.prs.map((p) => p.number)])).toEqual([["o/a", [2, 1]], ["o/b", [3, 4]]]);
+    expect(allPrs(prs, undefined, "size").map((p) => p.number)).toEqual([2, 3, 1, 4]);
+  });
+});
