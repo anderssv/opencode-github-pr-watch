@@ -128,7 +128,7 @@ interface LineSpec {
 }
 
 module.exports = plugin.defineWindow((ctx: any) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog, Popover } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
 
@@ -681,38 +681,10 @@ module.exports = plugin.defineWindow((ctx: any) => {
       return { icon: "github", label: pill.label, ...(LOOK[pill.worst].tone ? { tone: LOOK[pill.worst].tone } : {}), title: TITLE };
     },
     // The host draws a pill's own popover 320 points wide with no way to change it. A popover of this plugin's own has a
-    // width, but opens beside an element by key, and the docs don't name the pill's key: these are guesses, tried in
-    // turn, and the dialog is the fallback when none opens.
-    run: (props: any) => openList(props),
+    // width but opens beside an element by key, and the pill's key isn't documented; an unknown key opens nothing and
+    // reports no error, so the pill opens a dialog instead.
+    run: (props: any) => Dialog.Open("watches", { sessionId: props.sessionId, directory: props.directory }),
   });
-
-  const ANCHOR_GUESSES = [`composer-pill:${"pr-watch"}:watches`, "composer-pill:pr-watch.watches", "pr-watch:watches", "pr-watch.watches", "pr-watch/watches"];
-  const openList = (props: any) => {
-    const data = { sessionId: props.sessionId, directory: props.directory };
-    try {
-      if (Popover.IsOpen("watches-popover")) return Popover.Close();
-    } catch (err) {
-      console.warn("pr-watch: popover state unavailable, using the dialog:", String(err));
-      return Dialog.Open("watches", data);
-    }
-    const attempt = (index: number) => {
-      if (index >= ANCHOR_GUESSES.length) {
-        console.warn("pr-watch: no anchor key opened the popover; using the dialog");
-        return Dialog.Open("watches", data);
-      }
-      try {
-        Popover.Open({ id: "watches-popover", anchorKey: ANCHOR_GUESSES[index], side: "top", align: "start", data });
-      } catch (err) {
-        console.warn("pr-watch: popover failed, using the dialog:", String(err));
-        return Dialog.Open("watches", data);
-      }
-      task.delay(0.25, () => {
-        if (Popover.IsOpen("watches-popover")) console.log("pr-watch: popover anchored at", ANCHOR_GUESSES[index]);
-        else attempt(index + 1);
-      });
-    };
-    attempt(0);
-  };
 
   // One line per PR: where it is, with buttons that open the PR and the run it's waiting on in the browser.
   const listBody = (data: any) => {
@@ -728,6 +700,5 @@ module.exports = plugin.defineWindow((ctx: any) => {
       ...rows.map((row) => watchLine(row, session, false)),
     ]);
   };
-  ctx.AddPopover({ id: "watches-popover", title: TITLE, width: 720, render: (view: any, props: any) => listBody(props.data) });
   ctx.AddDialog({ id: "watches", title: TITLE, size: "large", render: (view: any, props: any) => listBody(props.data) });
 });

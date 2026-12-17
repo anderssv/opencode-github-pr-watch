@@ -581,7 +581,7 @@ var repoSummary = (filter, repos) => {
 };
 var sourceSummary = (sources) => sources.length === SOURCES.length ? "Show: All" : sources.length === 0 ? "Show: None" : sources.length === 1 ? `Show: ${SOURCE_LABELS[sources[0]]}` : `Show: ${SOURCE_LABELS[sources[0]]} + ${sources.length - 1}`;
 module.exports = plugin.defineWindow((ctx) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog, Popover } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
   const kv = Store.Value("kv", {});
@@ -1035,38 +1035,8 @@ module.exports = plugin.defineWindow((ctx) => {
         return;
       return { icon: "github", label: pill.label, ...LOOK[pill.worst].tone ? { tone: LOOK[pill.worst].tone } : {}, title: TITLE };
     },
-    run: (props) => openList(props)
+    run: (props) => Dialog.Open("watches", { sessionId: props.sessionId, directory: props.directory })
   });
-  const ANCHOR_GUESSES = [`composer-pill:${"pr-watch"}:watches`, "composer-pill:pr-watch.watches", "pr-watch:watches", "pr-watch.watches", "pr-watch/watches"];
-  const openList = (props) => {
-    const data = { sessionId: props.sessionId, directory: props.directory };
-    try {
-      if (Popover.IsOpen("watches-popover"))
-        return Popover.Close();
-    } catch (err) {
-      console.warn("pr-watch: popover state unavailable, using the dialog:", String(err));
-      return Dialog.Open("watches", data);
-    }
-    const attempt = (index) => {
-      if (index >= ANCHOR_GUESSES.length) {
-        console.warn("pr-watch: no anchor key opened the popover; using the dialog");
-        return Dialog.Open("watches", data);
-      }
-      try {
-        Popover.Open({ id: "watches-popover", anchorKey: ANCHOR_GUESSES[index], side: "top", align: "start", data });
-      } catch (err) {
-        console.warn("pr-watch: popover failed, using the dialog:", String(err));
-        return Dialog.Open("watches", data);
-      }
-      task.delay(0.25, () => {
-        if (Popover.IsOpen("watches-popover"))
-          console.log("pr-watch: popover anchored at", ANCHOR_GUESSES[index]);
-        else
-          attempt(index + 1);
-      });
-    };
-    attempt(0);
-  };
   const listBody = (data) => {
     const { sessionId, directory } = data ?? {};
     if (!sessionId)
@@ -1081,6 +1051,5 @@ module.exports = plugin.defineWindow((ctx) => {
       ...rows.map((row) => watchLine(row, session, false))
     ]);
   };
-  ctx.AddPopover({ id: "watches-popover", title: TITLE, width: 720, render: (view, props) => listBody(props.data) });
   ctx.AddDialog({ id: "watches", title: TITLE, size: "large", render: (view, props) => listBody(props.data) });
 });
