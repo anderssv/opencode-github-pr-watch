@@ -38,6 +38,7 @@ const plugin = require("@opencode/plugin");
 const ui = require("@opencode/ui");
 
 const RPC_ID = "pr-watch";
+const ANCHOR_KEY = "pr-watch-anchor";
 const TITLE = "Watched pull requests";
 
 interface Row {
@@ -128,7 +129,7 @@ interface LineSpec {
 }
 
 module.exports = plugin.defineWindow((ctx: any) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog, Popover } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
 
@@ -681,9 +682,13 @@ module.exports = plugin.defineWindow((ctx: any) => {
       return { icon: "github", label: pill.label, ...(LOOK[pill.worst].tone ? { tone: LOOK[pill.worst].tone } : {}), title: TITLE };
     },
     // The host draws a pill's own popover 320 points wide with no way to change it. A popover of this plugin's own has a
-    // width but opens beside an element by key, and the pill's key isn't documented; an unknown key opens nothing and
-    // reports no error, so the pill opens a dialog instead.
-    run: (props: any) => Dialog.Open("watches", { sessionId: props.sessionId, directory: props.directory }),
+    // width but opens beside an element by key, and the pill's key isn't documented (an unknown key opens nothing and
+    // reports no error). So it opens above an anchor this plugin draws itself, at the window's bottom edge.
+    run: (props: any) => {
+      const data = { sessionId: props.sessionId, directory: props.directory };
+      if (Popover.IsOpen("watches-popover")) Popover.Close();
+      else Popover.Open({ id: "watches-popover", anchorKey: ANCHOR_KEY, side: "top", align: "start", data });
+    },
   });
 
   // One line per PR: where it is, with buttons that open the PR and the run it's waiting on in the browser.
@@ -700,5 +705,7 @@ module.exports = plugin.defineWindow((ctx: any) => {
       ...rows.map((row) => watchLine(row, session, false)),
     ]);
   };
+  ctx.AddPopover({ id: "watches-popover", title: TITLE, width: 720, render: (view: any, props: any) => listBody(props.data) });
+  ctx.AddSlot({ id: "anchor", at: "window.bottom", render: () => ui.box({ key: ANCHOR_KEY, w: "full", h: 1 }) });
   ctx.AddDialog({ id: "watches", title: TITLE, size: "large", render: (view: any, props: any) => listBody(props.data) });
 });
