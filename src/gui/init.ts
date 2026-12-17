@@ -128,7 +128,7 @@ interface LineSpec {
 }
 
 module.exports = plugin.defineWindow((ctx: any) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
 
@@ -417,11 +417,11 @@ module.exports = plugin.defineWindow((ctx: any) => {
     );
   };
 
-  const watchLine = (row: Row, session: PanelSession) => {
+  const watchLine = (row: Row, session: PanelSession, stackButtons = true) => {
     const pr = prOfRow(row);
     return prLine({
       key: `watch-${row.id}`,
-      stackButtons: true,
+      stackButtons,
       text: [row.label],
       detail: row.detail,
       ...(row.size ? { after: sizeText(row.size) } : {}),
@@ -680,16 +680,26 @@ module.exports = plugin.defineWindow((ctx: any) => {
       if (!pill) return undefined;
       return { icon: "github", label: pill.label, ...(LOOK[pill.worst].tone ? { tone: LOOK[pill.worst].tone } : {}), title: TITLE };
     },
-    // One line per PR: where it is, with buttons that open the PR and the run it's waiting on in the browser.
-    renderMenu: (view: any, props: any) => {
-      const rows = sessionRows(store.rows, props.sessionId);
-      const session = sessionOf(props.sessionId, props.directory);
-      return ui.col({ w: "full", gap: 6, py: 4, pr: 4, maxH: 480, scrollY: true }, [
+    // The host draws a pill's own popover 320 points wide with no way to change it, so the pill opens a dialog instead.
+    run: (props: any) => Dialog.Open("watches", { sessionId: props.sessionId, directory: props.directory }),
+  });
+
+  // One line per PR: where it is, with buttons that open the PR and the run it's waiting on in the browser.
+  ctx.AddDialog({
+    id: "watches",
+    title: TITLE,
+    size: "large",
+    render: (view: any, props: any) => {
+      const { sessionId, directory } = props.data ?? {};
+      if (!sessionId) return null;
+      const rows = sessionRows(store.rows, sessionId);
+      const session = sessionOf(sessionId, directory);
+      return ui.col({ w: "full", gap: 8, pad: 4 }, [
         ui.row({ gap: 6, align: "center" }, [
           ui.text(`${rows.length} watched in this session`, { ...MUTED, grow: 1 }),
           iconButton("copy-all", "copy", "Copy all as a list", () => void ops.copy("this session", copyItems(rows))),
         ]),
-        ...rows.map((row) => watchLine(row, session)),
+        ...rows.map((row) => watchLine(row, session, false)),
       ]);
     },
   });
