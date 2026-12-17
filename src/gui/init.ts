@@ -128,7 +128,7 @@ interface LineSpec {
 }
 
 module.exports = plugin.defineWindow((ctx: any) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog, Layout } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
 
@@ -661,13 +661,18 @@ module.exports = plugin.defineWindow((ctx: any) => {
     ]);
   };
 
+  ctx.AddCommand({
+    id: "open",
+    title: "PR watch: Show the PRs panel",
+    slash: { name: "prs" },
+    run: () => Layout.OpenPanel("watches"),
+  });
+
   ctx.AddPanel({
     id: "watches",
     title: PRS_TAB.title,
     icon: "github",
-    first: true,
-    fallback: true,
-    list: () => [{ instance: PRS_TAB.id, title: PRS_TAB.title, pinned: PRS_TAB.pinned, fallback: PRS_TAB.fallback, icon: "github" }],
+    description: "Your pull requests and the ones sessions watch",
     render: (view: any, props: any) =>
       view.Memo("prs", `${changed.Version()}:${search.Version()}:${kv.Version()}:${props.sessionId}:${props.width}`, () => prsPanel(props.sessionId, props.directory)),
   });

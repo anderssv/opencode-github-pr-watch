@@ -581,7 +581,7 @@ var repoSummary = (filter, repos) => {
 };
 var sourceSummary = (sources) => sources.length === SOURCES.length ? "Show: All" : sources.length === 0 ? "Show: None" : sources.length === 1 ? `Show: ${SOURCE_LABELS[sources[0]]}` : `Show: ${SOURCE_LABELS[sources[0]]} + ${sources.length - 1}`;
 module.exports = plugin.defineWindow((ctx) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog, Layout } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
   const kv = Store.Value("kv", {});
@@ -1017,13 +1017,17 @@ module.exports = plugin.defineWindow((ctx) => {
       ...store.open !== undefined || store.rowsLoaded ? body : [ui.text("Loading…", { color: "text-weak" })]
     ]);
   };
+  ctx.AddCommand({
+    id: "open",
+    title: "PR watch: Show the PRs panel",
+    slash: { name: "prs" },
+    run: () => Layout.OpenPanel("watches")
+  });
   ctx.AddPanel({
     id: "watches",
     title: PRS_TAB.title,
     icon: "github",
-    first: true,
-    fallback: true,
-    list: () => [{ instance: PRS_TAB.id, title: PRS_TAB.title, pinned: PRS_TAB.pinned, fallback: PRS_TAB.fallback, icon: "github" }],
+    description: "Your pull requests and the ones sessions watch",
     render: (view, props) => view.Memo("prs", `${changed.Version()}:${search.Version()}:${kv.Version()}:${props.sessionId}:${props.width}`, () => prsPanel(props.sessionId, props.directory))
   });
   ctx.AddComposerPill({
