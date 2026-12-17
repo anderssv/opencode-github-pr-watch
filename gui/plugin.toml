@@ -1,0 +1,9 @@
+id = "pr-watch"
+name = "PR watch"
+version = "0.1.0"
+contract = "1.20"
+description = "A pill and a PRs side panel for the pull requests and workflow runs sessions watch"
+capabilities = ["server-write"]
+
+[[stores]]
+name = "kv"

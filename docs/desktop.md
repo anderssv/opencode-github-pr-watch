@@ -12,8 +12,8 @@ The menu starts with how many the session watches and a copy button that puts al
 
 In OpenCode Desktop, a pill above the session's composer shows how many PRs the session watches ("3 PRs watched"), coloured by the one needing attention most: red when something failed, yellow when a person has to act. Clicking it lists each PR with where it is now ("checks running", "waiting for review", "deploying"…), with buttons that open the PR and its workflow run in the browser. The run is the one still going, else a failed one, else the latest: the PR's checks before merge, the deploy pipeline after. It updates as the watches change.
 
-- The server part exposes the watches over RPC (`rpc.ts`: `pr-watch.list` and a `changed` event); the desktop part (`src/gui.tsx`, the experimental GUI plugin API) reads them.
-- The desktop part is a prebuilt bundle: run `bun run build` (or `bun run dev` while changing it). `dist/` is not committed, so build after a fresh clone.
+- The server part exposes the watches over RPC (`rpc.ts`: `pr-watch.list` and a `changed` event); the desktop part (`src/gui/init.ts`, the experimental GUI plugin API with a `gui/plugin.toml` manifest) reads them.
+- The desktop part is a prebuilt bundle: run `bun run build` (or `bun run dev` while changing it). The host loads CommonJS and does not bundle, so the result, `gui/init.js`, is committed. Its values (hidden buttons, collapsed groups, filters) are kept in the app's plugin store, not localStorage; settings from before the port are not carried over.
 
 ## The PRs tab in the side panel
 

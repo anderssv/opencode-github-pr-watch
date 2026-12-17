@@ -15,7 +15,7 @@ OpenCode V2 plugin that watches GitHub PRs until deployed. Behaviour is document
 
 - Tests: `mise exec bun@1.4.2 -- bun test`
 - Type check: `mise exec bun@1.4.2 -- bunx tsc --noEmit --strict index.ts` (no tsconfig, no lint script)
-- No build step: OpenCode loads `index.ts` from source. Restart OpenCode to load changes.
+- The server part has no build step: OpenCode loads `index.ts` from source. The desktop part is bundled with `mise exec bun@1.4.2 -- bun run build` into the committed `gui/init.js`; rebuild after changing `src/gui/` or the `core/` modules it uses.
 
 ## Structure
 

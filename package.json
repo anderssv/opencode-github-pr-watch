@@ -7,16 +7,16 @@
     "index.ts",
     "rpc.ts",
     "core/",
-    "dist/",
     "docs/",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "gui/"
   ],
   "scripts": {
     "test": "bun test",
-    "build": "vite build",
-    "dev": "vite build --watch",
-    "prepublishOnly": "bun test && vite build"
+    "build": "bun build src/gui/init.ts --format=cjs --target=node --external @opencode/plugin --external @opencode/ui --outfile gui/init.js",
+    "dev": "bun run build --watch",
+    "prepublishOnly": "bun test && bun run build"
   },
   "keywords": [
     "opencode",
@@ -40,14 +40,11 @@
   "devDependencies": {
     "@types/bun": "^1.4.2",
     "@types/node": "^26.6.4",
-    "solid-js": "^1.9.19",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.8",
-    "vite-plugin-solid": "^2.11.16"
+    "typescript": "^7.0.2"
   },
   "exports": {
     ".": "./index.ts",
     "./rpc": "./rpc.ts",
-    "./gui-experimental": "./dist/gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml"
   }
 }
