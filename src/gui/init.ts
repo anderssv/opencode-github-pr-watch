@@ -128,7 +128,7 @@ interface LineSpec {
 }
 
 module.exports = plugin.defineWindow((ctx: any) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog, Popover } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
 
@@ -680,27 +680,44 @@ module.exports = plugin.defineWindow((ctx: any) => {
       if (!pill) return undefined;
       return { icon: "github", label: pill.label, ...(LOOK[pill.worst].tone ? { tone: LOOK[pill.worst].tone } : {}), title: TITLE };
     },
-    // The host draws a pill's own popover 320 points wide with no way to change it, so the pill opens a dialog instead.
-    run: (props: any) => Dialog.Open("watches", { sessionId: props.sessionId, directory: props.directory }),
+    // The host draws a pill's own popover 320 points wide with no way to change it. A popover of this plugin's own has a
+    // width, but opens beside an element by key, and the docs don't name the pill's key: these are guesses, tried in
+    // turn, and the dialog is the fallback when none opens.
+    run: (props: any) => openList(props),
   });
 
+  const ANCHOR_GUESSES = [`composer-pill:${"pr-watch"}:watches`, "composer-pill:pr-watch.watches", "pr-watch:watches", "pr-watch.watches", "pr-watch/watches"];
+  const openList = (props: any) => {
+    const data = { sessionId: props.sessionId, directory: props.directory };
+    if (Popover.IsOpen("watches")) return Popover.Close();
+    const attempt = (index: number) => {
+      if (index >= ANCHOR_GUESSES.length) {
+        console.warn("pr-watch: no anchor key opened the popover; using the dialog");
+        return Dialog.Open("watches", data);
+      }
+      Popover.Open({ id: "watches", anchorKey: ANCHOR_GUESSES[index], side: "top", align: "start", data });
+      task.delay(0.25, () => {
+        if (Popover.IsOpen("watches")) console.log("pr-watch: popover anchored at", ANCHOR_GUESSES[index]);
+        else attempt(index + 1);
+      });
+    };
+    attempt(0);
+  };
+
   // One line per PR: where it is, with buttons that open the PR and the run it's waiting on in the browser.
-  ctx.AddDialog({
-    id: "watches",
-    title: TITLE,
-    size: "large",
-    render: (view: any, props: any) => {
-      const { sessionId, directory } = props.data ?? {};
-      if (!sessionId) return null;
-      const rows = sessionRows(store.rows, sessionId);
-      const session = sessionOf(sessionId, directory);
-      return ui.col({ w: "full", gap: 8, pad: 4 }, [
-        ui.row({ gap: 6, align: "center" }, [
-          ui.text(`${rows.length} watched in this session`, { ...MUTED, grow: 1 }),
-          iconButton("copy-all", "copy", "Copy all as a list", () => void ops.copy("this session", copyItems(rows))),
-        ]),
-        ...rows.map((row) => watchLine(row, session, false)),
-      ]);
-    },
-  });
+  const listBody = (data: any) => {
+    const { sessionId, directory } = data ?? {};
+    if (!sessionId) return null;
+    const rows = sessionRows(store.rows, sessionId);
+    const session = sessionOf(sessionId, directory);
+    return ui.col({ w: "full", gap: 8, pad: 4 }, [
+      ui.row({ gap: 6, align: "center" }, [
+        ui.text(`${rows.length} watched in this session`, { ...MUTED, grow: 1 }),
+        iconButton("copy-all", "copy", "Copy all as a list", () => void ops.copy("this session", copyItems(rows))),
+      ]),
+      ...rows.map((row) => watchLine(row, session, false)),
+    ]);
+  };
+  ctx.AddPopover({ id: "watches", title: TITLE, width: 720, render: (view: any, props: any) => listBody(props.data) });
+  ctx.AddDialog({ id: "watches", title: TITLE, size: "large", render: (view: any, props: any) => listBody(props.data) });
 });
