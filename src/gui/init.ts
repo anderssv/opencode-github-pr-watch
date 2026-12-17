@@ -689,15 +689,25 @@ module.exports = plugin.defineWindow((ctx: any) => {
   const ANCHOR_GUESSES = [`composer-pill:${"pr-watch"}:watches`, "composer-pill:pr-watch.watches", "pr-watch:watches", "pr-watch.watches", "pr-watch/watches"];
   const openList = (props: any) => {
     const data = { sessionId: props.sessionId, directory: props.directory };
-    if (Popover.IsOpen("watches")) return Popover.Close();
+    try {
+      if (Popover.IsOpen("watches-popover")) return Popover.Close();
+    } catch (err) {
+      console.warn("pr-watch: popover state unavailable, using the dialog:", String(err));
+      return Dialog.Open("watches", data);
+    }
     const attempt = (index: number) => {
       if (index >= ANCHOR_GUESSES.length) {
         console.warn("pr-watch: no anchor key opened the popover; using the dialog");
         return Dialog.Open("watches", data);
       }
-      Popover.Open({ id: "watches", anchorKey: ANCHOR_GUESSES[index], side: "top", align: "start", data });
+      try {
+        Popover.Open({ id: "watches-popover", anchorKey: ANCHOR_GUESSES[index], side: "top", align: "start", data });
+      } catch (err) {
+        console.warn("pr-watch: popover failed, using the dialog:", String(err));
+        return Dialog.Open("watches", data);
+      }
       task.delay(0.25, () => {
-        if (Popover.IsOpen("watches")) console.log("pr-watch: popover anchored at", ANCHOR_GUESSES[index]);
+        if (Popover.IsOpen("watches-popover")) console.log("pr-watch: popover anchored at", ANCHOR_GUESSES[index]);
         else attempt(index + 1);
       });
     };
@@ -718,6 +728,6 @@ module.exports = plugin.defineWindow((ctx: any) => {
       ...rows.map((row) => watchLine(row, session, false)),
     ]);
   };
-  ctx.AddPopover({ id: "watches", title: TITLE, width: 720, render: (view: any, props: any) => listBody(props.data) });
+  ctx.AddPopover({ id: "watches-popover", title: TITLE, width: 720, render: (view: any, props: any) => listBody(props.data) });
   ctx.AddDialog({ id: "watches", title: TITLE, size: "large", render: (view: any, props: any) => listBody(props.data) });
 });
