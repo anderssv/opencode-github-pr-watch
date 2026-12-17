@@ -122,6 +122,8 @@ interface LineSpec {
   readonly onNewSession?: () => void;
   readonly onOpenSession?: () => void;
   readonly ignored?: boolean;
+  /** Buttons in a row of their own under the text, for a narrow place such as the pill's popover. */
+  readonly stackButtons?: boolean;
   readonly onIgnore?: () => void;
 }
 
@@ -339,7 +341,7 @@ module.exports = plugin.defineWindow((ctx: any) => {
     });
     if (after) items.push({ text: ` · ${after}`, color: "text-weak" });
     const help = stages.filter((s) => s.detail).map((s) => `${s.name}: ${s.detail}`).join("\n");
-    return ui.rich(items, { size: 12, wrap: true, minW: 0, ...(help ? { help } : {}) });
+    return ui.rich(items, { size: 12, wrap: true, shrink: true, minW: 0, ...(help ? { help } : {}) });
   };
 
   // The one line every list shows for a PR: its watch status icon (when watched), text, then the buttons. Those that
@@ -387,12 +389,23 @@ module.exports = plugin.defineWindow((ctx: any) => {
     if (shown("new-session") && line.onNewSession) buttons.push(iconButton(`${k}-new`, "new-session", "New session about this PR", line.onNewSession));
     if (shown("github")) buttons.push(iconButton(`${k}-github`, "github", "Open the PR", () => System.OpenExternal(line.url)));
 
+    const textColumn = ui.col({ grow: 1, shrink: true, minW: 0 }, [
+      ui.rich(line.text, { selectable: true, wrap: true }),
+      row?.track ? ui.row({ gap: 8, align: "center", wrap: true, minW: 0, w: "full" }, [trackNode(row.track, line.after), comments]) : ui.text(line.detail, { ...MUTED, wrap: true }),
+    ]);
+    const content = line.stackButtons
+      ? [
+          ui.row({ gap: 8, align: "start", minW: 0 }, [ui.box({ pt: 2 }, [statusIcon]), textColumn]),
+          ui.row({ gap: 4, align: "center", pl: 24 }, buttons),
+        ]
+      : [ui.box({ pt: 2 }, [statusIcon]), textColumn, ...buttons];
+
     return ui.frame(
       {
         key: k,
-        direction: "row",
-        gap: 8,
-        align: "start",
+        direction: line.stackButtons ? "col" : "row",
+        gap: line.stackButtons ? 4 : 8,
+        align: line.stackButtons ? "stretch" : "start",
         minW: 0,
         ...(line.ignored ? { opacity: 0.45 } : {}),
         onContextMenu: async (event: any) => {
@@ -400,14 +413,7 @@ module.exports = plugin.defineWindow((ctx: any) => {
           if (picked != null) actions[Number(picked)]?.run();
         },
       },
-      [
-        ui.box({ pt: 2 }, [statusIcon]),
-        ui.col({ grow: 1, shrink: true, minW: 0 }, [
-          ui.rich(line.text, { selectable: true, wrap: true }),
-          row?.track ? ui.row({ gap: 8, align: "center", wrap: true, minW: 0 }, [trackNode(row.track, line.after), comments]) : ui.text(line.detail, { ...MUTED, wrap: true }),
-        ]),
-        ...buttons,
-      ],
+      content,
     );
   };
 
@@ -415,6 +421,7 @@ module.exports = plugin.defineWindow((ctx: any) => {
     const pr = prOfRow(row);
     return prLine({
       key: `watch-${row.id}`,
+      stackButtons: true,
       text: [row.label],
       detail: row.detail,
       ...(row.size ? { after: sizeText(row.size) } : {}),
