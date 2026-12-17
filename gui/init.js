@@ -538,7 +538,6 @@ function toggleButton(hidden, button, show) {
 var plugin = require("@opencode/plugin");
 var ui = require("@opencode/ui");
 var RPC_ID = "pr-watch";
-var ANCHOR_KEY = "pr-watch-anchor";
 var TITLE = "Watched pull requests";
 var LOOK = {
   pending: { icon: "status-active" },
@@ -582,7 +581,7 @@ var repoSummary = (filter, repos) => {
 };
 var sourceSummary = (sources) => sources.length === SOURCES.length ? "Show: All" : sources.length === 0 ? "Show: None" : sources.length === 1 ? `Show: ${SOURCE_LABELS[sources[0]]}` : `Show: ${SOURCE_LABELS[sources[0]]} + ${sources.length - 1}`;
 module.exports = plugin.defineWindow((ctx) => {
-  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog, Popover } = ctx.services;
+  const { Server, Store, Sessions, Tabs, System, Menu, I18n, Dialog } = ctx.services;
   const changed = ctx.CreateSignal();
   const now = () => System.Now();
   const kv = Store.Value("kv", {});
@@ -1036,13 +1035,7 @@ module.exports = plugin.defineWindow((ctx) => {
         return;
       return { icon: "github", label: pill.label, ...LOOK[pill.worst].tone ? { tone: LOOK[pill.worst].tone } : {}, title: TITLE };
     },
-    run: (props) => {
-      const data = { sessionId: props.sessionId, directory: props.directory };
-      if (Popover.IsOpen("watches-popover"))
-        Popover.Close();
-      else
-        Popover.Open({ id: "watches-popover", anchorKey: ANCHOR_KEY, side: "top", align: "start", data });
-    }
+    run: (props) => Dialog.Open("watches", { sessionId: props.sessionId, directory: props.directory })
   });
   const listBody = (data) => {
     const { sessionId, directory } = data ?? {};
@@ -1058,7 +1051,5 @@ module.exports = plugin.defineWindow((ctx) => {
       ...rows.map((row) => watchLine(row, session, false))
     ]);
   };
-  ctx.AddPopover({ id: "watches-popover", title: TITLE, width: 720, render: (view, props) => listBody(props.data) });
-  ctx.AddSlot({ id: "anchor", at: "window.bottom", render: () => ui.box({ key: ANCHOR_KEY, w: "full", h: 1 }) });
   ctx.AddDialog({ id: "watches", title: TITLE, size: "large", render: (view, props) => listBody(props.data) });
 });
