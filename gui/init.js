@@ -773,7 +773,7 @@ module.exports = plugin.defineWindow((ctx) => {
       items.push({ text: ` · ${after}`, color: "text-weak" });
     const help = stages.filter((s) => s.detail).map((s) => `${s.name}: ${s.detail}`).join(`
 `);
-    return ui.rich(items, { size: 12, ...help ? { help } : {} });
+    return ui.rich(items, { size: 12, wrap: true, minW: 0, ...help ? { help } : {} });
   };
   const prLine = (line) => {
     const row = line.row;
@@ -825,9 +825,9 @@ module.exports = plugin.defineWindow((ctx) => {
       }
     }, [
       ui.box({ pt: 2 }, [statusIcon]),
-      ui.col({ grow: 1, minW: 0 }, [
-        ui.rich(line.text, { selectable: true }),
-        row?.track ? ui.row({ gap: 8, align: "center", wrap: true }, [trackNode(row.track, line.after), comments]) : ui.text(line.detail, MUTED)
+      ui.col({ grow: 1, shrink: true, minW: 0 }, [
+        ui.rich(line.text, { selectable: true, wrap: true }),
+        row?.track ? ui.row({ gap: 8, align: "center", wrap: true, minW: 0 }, [trackNode(row.track, line.after), comments]) : ui.text(line.detail, { ...MUTED, wrap: true })
       ]),
       ...buttons
     ]);
